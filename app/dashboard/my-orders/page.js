@@ -1,0 +1,881 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import DashboardLayout from "@/components/Dashboard/DashboardLayout";
+import { useAuth } from "@/context/AuthContext";
+import {
+  downloadMyOrderReceipt,
+  getMyOrders,
+} from "@/services/orderService";
+import {
+  ShoppingCart,
+  Package,
+  Eye,
+  Pencil,
+  Download,
+  Search,
+  X,
+  RefreshCw,
+  CalendarDays,
+  ChevronDown,
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Wallet,
+  Truck,
+  StickyNote,
+  Loader2,
+} from "lucide-react";
+import toast from "react-hot-toast";
+
+/* ─── Constants ─── */
+const ORDER_STATUSES = [
+  "Pending",
+  "Confirmed",
+  "Processing",
+  "Ready for Shipment",
+  "Shipped",
+  "In Transit",
+  "Out for Delivery",
+  "Delivered",
+  "On Hold",
+  "Cancelled",
+];
+
+const paymentStatusLabel = {
+  unpaid: "Unpaid",
+  partial: "Partial Paid",
+  paid: "Paid",
+};
+
+const paymentStatusStyles = {
+  unpaid: "bg-rose-100 text-rose-800",
+  partial: "bg-amber-100 text-amber-800",
+  paid: "bg-emerald-100 text-emerald-800",
+};
+
+const orderStatusStyles = {
+  Pending: "bg-amber-100 text-amber-800",
+  Confirmed: "bg-sky-100 text-sky-800",
+  Processing: "bg-indigo-100 text-indigo-800",
+  "Ready for Shipment": "bg-purple-100 text-purple-800",
+  Shipped: "bg-cyan-100 text-cyan-800",
+  "In Transit": "bg-blue-100 text-blue-800",
+  "Out for Delivery": "bg-teal-100 text-teal-800",
+  Delivered: "bg-emerald-100 text-emerald-800",
+  "On Hold": "bg-slate-200 text-slate-800",
+  Cancelled: "bg-rose-100 text-rose-800",
+};
+
+/* Statuses where invoice download is DISABLED */
+const INVOICE_HIDDEN_STATUSES = ["Pending", "Cancelled"];
+
+/* Statuses where customer can still edit */
+const EDITABLE_STATUSES = ["Pending"];
+
+/* ─── Helpers ─── */
+const formatCurrency = (v) => `$${Number(v || 0).toFixed(2)}`;
+
+const formatDateLabel = (v) => {
+  if (!v) return "—";
+  const d = new Date(v);
+  return Number.isNaN(d.getTime())
+    ? String(v)
+    : d.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+};
+
+const formatDateTimeLabel = (v) => {
+  if (!v) return "—";
+  const d = new Date(v);
+  return Number.isNaN(d.getTime())
+    ? String(v)
+    : d.toLocaleString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+};
+
+const getImageUrl = (image) => {
+  if (!image) return "";
+  if (typeof image === "string") return image;
+  if (typeof image === "object") return image.url || image.src || "";
+  return "";
+};
+
+const getId = (o) => o?._id || o?.id || "";
+
+/* ═══════════════════════════════════════════════════════════
+   My Orders Page
+   ═══════════════════════════════════════════════════════════ */
+export default function MyOrdersPage() {
+  const router = useRouter();
+  const { user } = useAuth();
+
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [orders, setOrders] = useState([]);
+
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+
+  const [activeOrder, setActiveOrder] = useState(null);
+  const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState("");
+
+  /* ─── Load ─── */
+  const loadOrders = async (silent = false) => {
+    try {
+      silent ? setRefreshing(true) : setLoading(true);
+      const data = await getMyOrders();
+      setOrders(data.orders || []);
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.error || err.message || "Failed to load orders"
+      );
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user) loadOrders();
+    else setLoading(false);
+  }, [user]);
+
+  /* ─── Actions ─── */
+  const handleEdit = (order) => {
+    router.push(
+      `/dashboard/my-orders/edit?orderId=${encodeURIComponent(getId(order))}`
+    );
+  };
+
+  const handleDownload = async (order) => {
+    try {
+      setDownloadingId(getId(order));
+      const blob = await downloadMyOrderReceipt(getId(order));
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${order.orderNumber || "order"}-receipt.txt`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.error || err.message || "Failed to download invoice"
+      );
+    } finally {
+      setDownloadingId("");
+    }
+  };
+
+  const toggleExpand = (orderId) =>
+    setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
+
+  /* ─── Filter ─── */
+  const filteredOrders = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    const fromTime = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
+    const toTime = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
+
+    return orders.filter((o) => {
+      if (statusFilter !== "all" && o.orderStatus !== statusFilter) return false;
+      if (term) {
+        const hay = [o.orderNumber, o.customerSnapshot?.name]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(term)) return false;
+      }
+      const t = o.createdAt ? new Date(o.createdAt).getTime() : NaN;
+      if (!Number.isNaN(t)) {
+        if (fromTime !== null && t < fromTime) return false;
+        if (toTime !== null && t > toTime) return false;
+      }
+      return true;
+    });
+  }, [orders, searchTerm, statusFilter, dateFrom, dateTo]);
+
+  const stats = useMemo(() => {
+    return {
+      total: orders.length,
+      pending: orders.filter((o) => o.orderStatus === "Pending").length,
+      delivered: orders.filter((o) => o.orderStatus === "Delivered").length,
+    };
+  }, [orders]);
+
+  const clearFilters = () => {
+    setSearchTerm("");
+    setStatusFilter("all");
+    setDateFrom("");
+    setDateTo("");
+  };
+
+  /* ─── Auth guard ─── */
+  if (!user) {
+    return (
+      <DashboardLayout>
+        <div className="rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+          <h1 className="text-2xl font-bold text-slate-900">My Orders</h1>
+          <p className="mt-2 text-slate-600">
+            Please log in to view your orders.
+          </p>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  /* ─── Render ─── */
+  return (
+    <DashboardLayout>
+      <div className="space-y-6 [color-scheme:light]">
+        {/* Header */}
+        <div className="rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 p-6 text-white shadow-xl">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <p className="text-sm uppercase tracking-[0.3em] text-teal-200/80">
+                My account
+              </p>
+              <h1 className="mt-2 text-3xl font-semibold md:text-4xl">
+                My Orders
+              </h1>
+              <p className="mt-3 text-sm leading-6 text-slate-200 md:text-base">
+                Track every order you have placed. You can edit an order while
+                it is still Pending, and download the invoice once it is
+                confirmed.
+              </p>
+            </div>
+            <div className="grid grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 text-sm">
+              <div>
+                <div className="text-slate-300">Total</div>
+                <div className="text-lg font-semibold">{stats.total}</div>
+              </div>
+              <div>
+                <div className="text-slate-300">Pending</div>
+                <div className="text-lg font-semibold">{stats.pending}</div>
+              </div>
+              <div>
+                <div className="text-slate-300">Delivered</div>
+                <div className="text-lg font-semibold">{stats.delivered}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-slate-900">
+              Search &amp; filter
+            </h2>
+            <button
+              type="button"
+              onClick={() => loadOrders(true)}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}
+              />
+              Refresh
+            </button>
+          </div>
+
+          <div className="mt-4 space-y-3">
+            <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 focus-within:border-teal-500">
+              <Search className="h-4 w-4 text-slate-400" />
+              <input
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search by order number"
+                className="w-full bg-transparent text-sm text-slate-900 outline-none placeholder:text-slate-400"
+              />
+              {searchTerm ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm("")}
+                  className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  aria-label="Clear search"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </label>
+
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
+              >
+                <option value="all">All statuses</option>
+                {ORDER_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                <span className="text-xs font-medium text-slate-500">From</span>
+                <input
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="w-full bg-transparent text-sm text-slate-900 outline-none"
+                />
+              </label>
+
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+                <span className="text-xs font-medium text-slate-500">To</span>
+                <input
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="w-full bg-transparent text-sm text-slate-900 outline-none"
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Clear
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* List */}
+        {loading ? (
+          <div className="flex items-center gap-2 rounded-2xl bg-white p-6 text-slate-600 shadow-sm ring-1 ring-slate-200">
+            <Loader2 className="h-5 w-5 animate-spin" /> Loading your orders...
+          </div>
+        ) : filteredOrders.length === 0 ? (
+          <div className="rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-slate-200">
+            <ShoppingCart className="mx-auto mb-3 h-12 w-12 text-slate-300" />
+            <p className="text-lg font-semibold text-slate-900">
+              {orders.length === 0
+                ? "You haven't placed any orders yet"
+                : "No orders match your filters"}
+            </p>
+            <p className="mt-1 text-sm text-slate-600">
+              {orders.length === 0
+                ? "When you place an order, it will appear here."
+                : "Try clearing your filters or search term."}
+            </p>
+            {orders.length === 0 ? (
+              <button
+                type="button"
+                onClick={() => router.push("/products")}
+                className="mt-4 inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+              >
+                <ShoppingCart className="h-4 w-4" />
+                Continue shopping
+              </button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="grid gap-4">
+            {filteredOrders.map((order) => {
+              const orderId = getId(order);
+              const isExpanded = expandedOrderId === orderId;
+              const orderStatusClass =
+                orderStatusStyles[order.orderStatus] ||
+                "bg-slate-100 text-slate-700";
+              const payStatusClass =
+                paymentStatusStyles[order.paymentStatus] ||
+                "bg-slate-100 text-slate-700";
+
+              const canEdit = EDITABLE_STATUSES.includes(order.orderStatus);
+              const canDownload = !INVOICE_HIDDEN_STATUSES.includes(
+                order.orderStatus
+              );
+
+              return (
+                <article
+                  key={orderId}
+                  className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200"
+                >
+                  {/* Mobile */}
+                  <div className="space-y-4 p-5 lg:hidden">
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="truncate text-sm font-semibold text-slate-900">
+                        {order.orderNumber}
+                      </p>
+                      <span
+                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${orderStatusClass}`}
+                      >
+                        {order.orderStatus}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
+                      <span>{formatDateLabel(order.createdAt)}</span>
+                      <span className="font-semibold text-slate-900">
+                        {formatCurrency(order.total)}
+                      </span>
+                    </div>
+                    <div className="flex shrink-0 gap-2 flex-nowrap overflow-x-auto">
+                      <button
+                        type="button"
+                        onClick={() => setActiveOrder(order)}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-teal-700 sm:px-4"
+                      >
+                        <Eye className="h-4 w-4" />
+                        <span className="hidden sm:inline">View</span>
+                      </button>
+                      {canEdit ? (
+                        <button
+                          type="button"
+                          onClick={() => handleEdit(order)}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-medium text-white hover:bg-amber-600 sm:px-4"
+                        >
+                          <Pencil className="h-4 w-4" />
+                          <span className="hidden sm:inline">Edit</span>
+                        </button>
+                      ) : null}
+                      {canDownload ? (
+                        <button
+                          type="button"
+                          onClick={() => handleDownload(order)}
+                          disabled={downloadingId === orderId}
+                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-3 py-2.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60 sm:px-4"
+                        >
+                          {downloadingId === orderId ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : (
+                            <Download className="h-4 w-4" />
+                          )}
+                          <span className="hidden sm:inline">Invoice</span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(orderId)}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-50 sm:px-4"
+                      >
+                        <ChevronDown
+                          className={`h-4 w-4 transition ${
+                            isExpanded ? "rotate-180" : ""
+                          }`}
+                        />
+                        <span className="hidden sm:inline">
+                          {isExpanded ? "Collapse" : "Expand"}
+                        </span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Desktop row */}
+                  <div
+                    className={`${
+                      isExpanded ? "block" : "hidden"
+                    } border-t border-slate-200 bg-slate-50 p-5 lg:block`}
+                  >
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.2fr_0.9fr_0.9fr_0.9fr_0.9fr_0.9fr_auto] lg:items-center">
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                          Order #
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-900 break-all">
+                          {order.orderNumber}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                          Placed
+                        </p>
+                        <p className="mt-1 text-sm text-slate-700">
+                          {formatDateLabel(order.createdAt)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                          Total
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                          {formatCurrency(order.total)}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                          Status
+                        </p>
+                        <span
+                          className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${orderStatusClass}`}
+                        >
+                          {order.orderStatus}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                          Payment
+                        </p>
+                        <span
+                          className={`mt-1 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${payStatusClass}`}
+                        >
+                          {paymentStatusLabel[order.paymentStatus] ||
+                            order.paymentStatus}
+                        </span>
+                      </div>
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+                          Items
+                        </p>
+                        <p className="mt-1 text-sm text-slate-700">
+                          {order.items?.length || 0}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap justify-start gap-2 lg:justify-end">
+                        <button
+                          type="button"
+                          onClick={() => setActiveOrder(order)}
+                          className="inline-flex items-center justify-center rounded-lg bg-teal-600 p-2 text-white hover:bg-teal-700"
+                          title="View"
+                        >
+                          <Eye className="h-4 w-4" />
+                        </button>
+                        {canEdit ? (
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(order)}
+                            className="inline-flex items-center justify-center rounded-lg bg-amber-500 p-2 text-white hover:bg-amber-600"
+                            title="Edit"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        ) : null}
+                        {canDownload ? (
+                          <button
+                            type="button"
+                            onClick={() => handleDownload(order)}
+                            disabled={downloadingId === orderId}
+                            className="inline-flex items-center justify-center rounded-lg bg-slate-950 p-2 text-white hover:bg-slate-800 disabled:opacity-60"
+                            title="Download invoice"
+                          >
+                            {downloadingId === orderId ? (
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4" />
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {/* View modal */}
+        {activeOrder ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+            <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl">
+              {/* Header */}
+              <div className="border-b border-slate-200 bg-white px-6 py-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs uppercase tracking-[0.25em] text-teal-600">
+                      Order detail
+                    </p>
+                    <h2 className="mt-1 truncate text-2xl font-semibold text-slate-900">
+                      {activeOrder.orderNumber}
+                    </h2>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    {EDITABLE_STATUSES.includes(activeOrder.orderStatus) ? (
+                      <button
+                        type="button"
+                        onClick={() => handleEdit(activeOrder)}
+                        className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-2 text-sm font-medium text-white hover:bg-amber-600 sm:px-4"
+                      >
+                        <Pencil className="h-4 w-4" />
+                        <span className="hidden sm:inline">Edit</span>
+                      </button>
+                    ) : null}
+                    {!INVOICE_HIDDEN_STATUSES.includes(
+                      activeOrder.orderStatus
+                    ) ? (
+                      <button
+                        type="button"
+                        onClick={() => handleDownload(activeOrder)}
+                        className="inline-flex items-center gap-2 rounded-xl bg-slate-950 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 sm:px-4"
+                      >
+                        <Download className="h-4 w-4" />
+                        <span className="hidden sm:inline">Invoice</span>
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => setActiveOrder(null)}
+                      className="rounded-full bg-slate-100 p-2 text-slate-600 hover:bg-slate-200"
+                      aria-label="Close"
+                    >
+                      <X className="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Meta strip */}
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                  <span
+                    className={`rounded-full px-3 py-1 font-semibold ${
+                      orderStatusStyles[activeOrder.orderStatus] ||
+                      "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {activeOrder.orderStatus}
+                  </span>
+                  <span
+                    className={`rounded-full px-3 py-1 font-semibold ${
+                      paymentStatusStyles[activeOrder.paymentStatus] ||
+                      "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {paymentStatusLabel[activeOrder.paymentStatus] ||
+                      activeOrder.paymentStatus}
+                  </span>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-700">
+                    Placed: {formatDateTimeLabel(activeOrder.createdAt)}
+                  </span>
+                  <span className="rounded-full bg-slate-900 px-3 py-1 font-semibold text-white">
+                    Total: {formatCurrency(activeOrder.total)}
+                  </span>
+                </div>
+              </div>
+
+              {/* Body */}
+              <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 px-6 py-6">
+                <div className="grid gap-6 lg:grid-cols-[1.05fr_1fr]">
+                  <section className="space-y-5">
+                    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <User className="h-4 w-4 text-teal-600" /> Shipping
+                        details
+                      </h3>
+                      <div className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+                        <p>
+                          <span className="text-slate-400">Name:</span>{" "}
+                          {activeOrder.customerSnapshot?.name || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Email:</span>{" "}
+                          {activeOrder.customerSnapshot?.email || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Phone:</span>{" "}
+                          {activeOrder.customerSnapshot?.phone || "—"}
+                        </p>
+                        <p className="sm:col-span-2">
+                          <span className="text-slate-400">Address:</span>{" "}
+                          {activeOrder.customerSnapshot?.address || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">City:</span>{" "}
+                          {activeOrder.customerSnapshot?.city || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">State/Zone:</span>{" "}
+                          {activeOrder.customerSnapshot?.state ||
+                            activeOrder.customerSnapshot?.zone ||
+                            "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Zip:</span>{" "}
+                          {activeOrder.customerSnapshot?.zipCode || "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <Wallet className="h-4 w-4 text-teal-600" /> Payment
+                      </h3>
+                      <div className="mt-3 space-y-1.5 text-sm text-slate-700">
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Subtotal</span>
+                          <span>
+                            {formatCurrency(
+                              activeOrder.productSubtotal || activeOrder.subtotal
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">
+                            VAT ({Number(activeOrder.vatRate || 0)}%)
+                          </span>
+                          <span>{formatCurrency(activeOrder.vatAmount)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">
+                            Discount ({Number(activeOrder.discountRate || 0)}%)
+                          </span>
+                          <span>
+                            - {formatCurrency(activeOrder.discountAmount)}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Shipping</span>
+                          <span>{formatCurrency(activeOrder.shippingCost)}</span>
+                        </div>
+                        <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-semibold text-slate-900">
+                          <span>Total</span>
+                          <span>{formatCurrency(activeOrder.total)}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Paid</span>
+                          <span>{formatCurrency(activeOrder.paidAmount)}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {Array.isArray(activeOrder.items) &&
+                    activeOrder.items.length > 0 ? (
+                      <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                          <Package className="h-4 w-4 text-teal-600" /> Items (
+                          {activeOrder.items.length})
+                        </h3>
+                        <div className="mt-3 space-y-3">
+                          {activeOrder.items.map((item, index) => {
+                            const imageUrl = getImageUrl(item.image);
+                            return (
+                              <div
+                                key={`${item.productId || "item"}-${index}`}
+                                className="flex gap-3 rounded-2xl border border-slate-200 p-3"
+                              >
+                                <div className="h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                                  {imageUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img
+                                      src={imageUrl}
+                                      alt={item.title || item.name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="flex h-full w-full items-center justify-center text-slate-400">
+                                      <Package className="h-5 w-5" />
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="truncate text-sm font-semibold text-slate-900">
+                                      {item.title || item.name}
+                                    </p>
+                                    <p className="shrink-0 text-sm font-semibold text-slate-900">
+                                      {formatCurrency(item.lineTotal)}
+                                    </p>
+                                  </div>
+                                  <div className="mt-1 grid gap-1 text-xs text-slate-600 sm:grid-cols-2">
+                                    {item.brand ? <p>Brand: {item.brand}</p> : null}
+                                    {item.size ? <p>Size: {item.size}</p> : null}
+                                  </div>
+                                  <div className="mt-2 grid grid-cols-2 gap-1 text-xs text-slate-600 sm:grid-cols-4">
+                                    <p>Qty: {Number(item.quantity || 0)}</p>
+                                    <p>Unit: {formatCurrency(item.unitPrice)}</p>
+                                    <p>Disc: {formatCurrency(item.discount)}</p>
+                                    <p className="sm:text-right">
+                                      Line: {formatCurrency(item.lineTotal)}
+                                    </p>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
+                  </section>
+
+                  <aside className="space-y-5">
+                    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <Truck className="h-4 w-4 text-teal-600" /> Status
+                        timeline
+                      </h3>
+                      <ol className="mt-3 space-y-3">
+                        {(activeOrder.orderStatusHistory || []).map((entry, i) => (
+                          <li key={i} className="flex gap-3">
+                            <div className="mt-1 flex flex-col items-center">
+                              <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
+                              {i <
+                              (activeOrder.orderStatusHistory?.length || 0) -
+                                1 ? (
+                                <span className="mt-1 h-full w-px bg-slate-200" />
+                              ) : null}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-slate-900">
+                                {entry.status}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                {formatDateTimeLabel(entry.changedAt)}
+                              </p>
+                              {entry.note ? (
+                                <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">
+                                  {entry.note}
+                                </p>
+                              ) : null}
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    {activeOrder.customerSnapshot?.notes ? (
+                      <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                          <StickyNote className="h-4 w-4 text-teal-600" /> Note
+                        </h3>
+                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                          {activeOrder.customerSnapshot.notes}
+                        </p>
+                      </div>
+                    ) : null}
+
+                    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                      <h3 className="text-sm font-semibold text-slate-900">
+                        Reference
+                      </h3>
+                      <div className="mt-2 space-y-1 text-sm text-slate-600">
+                        <p>
+                          <span className="text-slate-400">Order #:</span>{" "}
+                          {activeOrder.orderNumber}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Created:</span>{" "}
+                          {formatDateTimeLabel(activeOrder.createdAt)}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Last update:</span>{" "}
+                          {formatDateTimeLabel(activeOrder.orderStatusUpdatedAt)}
+                        </p>
+                      </div>
+                    </div>
+                  </aside>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </DashboardLayout>
+  );
+}
