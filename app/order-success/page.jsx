@@ -626,9 +626,7 @@ const OrderSuccessPage = () => {
                 <span className="text-sm font-semibold">Check Your Email</span>
               </div>
               <p className="text-sm leading-relaxed text-gray-600">
-                A confirmation has been sent to your email. Your invoice will
-                follow after our team confirms your order. Please check your
-                inbox (and spam folder).
+                Your order confirmation email will be sent once our team has reviewed and confirmed your order. Please check your inbox (and spam folder) for updates.
               </p>
             </div>
           </div>

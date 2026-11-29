@@ -216,3 +216,13 @@ export const uploadOrderItemImage = async (file) => {
   );
   return data;
 };
+
+export const adminCreateOrder = async (payload) => {
+  const headers = await buildAuthHeaders();
+  const { data } = await axios.post(
+    `${API_BASE}/api/orders/admin-create`,
+    payload,
+    { headers }
+  );
+  return data;
+};

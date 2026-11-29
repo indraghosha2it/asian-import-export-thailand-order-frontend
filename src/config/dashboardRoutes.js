@@ -26,17 +26,24 @@ export const normalizeRole = (role) => {
 export const sidebarRoutesByRole = {
   admin: [
     { icon: LayoutDashboard, label: "Admin Dashboard", href: "/dashboard" },
+    {
+  icon: ClipboardList,
+  label: "All Orders",
+  href: "/dashboard/orders",
+},
+    {
+  icon: Package,
+  label: "Create Order",
+  href: "/dashboard/create-order",
+},
+    
     { icon: FileText, label: "Created Invoices", href: "/dashboard/invoices" },
     {
       icon: ClipboardList,
       label: "All Inquiries",
       href: "/dashboard/inquiries",
     },
-    {
-  icon: ClipboardList,
-  label: "All Orders",
-  href: "/dashboard/orders",
-},
+    
     {
       icon: Shapes,
       label: "Category Management",
@@ -70,6 +77,11 @@ export const sidebarRoutesByRole = {
   ],
   moderator: [
     { icon: LayoutDashboard, label: "Moderator Dashboard", href: "/dashboard" },
+    {
+  icon: Package,
+  label: "Create Order",
+  href: "/dashboard/create-order",
+},
     {
   icon: ClipboardList,
   label: "All Orders",
@@ -120,6 +132,7 @@ export const roleAllowedRoutePrefixes = {
   admin: ["/dashboard"],
   moderator: [
     "/dashboard",
+    "/dashboard/create-order",
     "/dashboard/orders",
     "/dashboard/invoices",
     "/dashboard/categories",
@@ -163,8 +176,10 @@ const disallowedRootChildrenByRole = {
     "/dashboard/inquiries",
     "/dashboard/blogs",
     "/dashboard/orders",
-    "/dashboard/truck-tires-brands"
+    "/dashboard/truck-tires-brands",
+    "/dashboard/create-order",
   ],
+
 };
 
 export const canAccessDashboardPath = (role, pathname) => {

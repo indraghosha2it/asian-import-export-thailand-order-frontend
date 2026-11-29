@@ -12,20 +12,16 @@ import {
   ShoppingCart,
   Package,
   Eye,
-  Pencil,
   Download,
   Search,
   X,
   RefreshCw,
-  CalendarDays,
   ChevronDown,
   User,
-  Mail,
-  Phone,
-  MapPin,
   Wallet,
   Truck,
   StickyNote,
+  FileText,
   Loader2,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -71,9 +67,6 @@ const orderStatusStyles = {
 
 /* Statuses where invoice download is DISABLED */
 const INVOICE_HIDDEN_STATUSES = ["Pending", "Cancelled"];
-
-/* Statuses where customer can still edit */
-const EDITABLE_STATUSES = ["Pending"];
 
 /* ─── Helpers ─── */
 const formatCurrency = (v) => `$${Number(v || 0).toFixed(2)}`;
@@ -154,13 +147,7 @@ export default function MyOrdersPage() {
     else setLoading(false);
   }, [user]);
 
-  /* ─── Actions ─── */
-  const handleEdit = (order) => {
-    router.push(
-      `/dashboard/my-orders/edit?orderId=${encodeURIComponent(getId(order))}`
-    );
-  };
-
+  /* ─── Download invoice ─── */
   const handleDownload = async (order) => {
     try {
       setDownloadingId(getId(order));
@@ -253,9 +240,8 @@ export default function MyOrdersPage() {
                 My Orders
               </h1>
               <p className="mt-3 text-sm leading-6 text-slate-200 md:text-base">
-                Track every order you have placed. You can edit an order while
-                it is still Pending, and download the invoice once it is
-                confirmed.
+                Track every order you have placed. Download the invoice once
+                your order is confirmed.
               </p>
             </div>
             <div className="grid grid-cols-3 gap-3 rounded-2xl border border-white/10 bg-white/5 p-3 text-sm">
@@ -400,8 +386,6 @@ export default function MyOrdersPage() {
               const payStatusClass =
                 paymentStatusStyles[order.paymentStatus] ||
                 "bg-slate-100 text-slate-700";
-
-              const canEdit = EDITABLE_STATUSES.includes(order.orderStatus);
               const canDownload = !INVOICE_HIDDEN_STATUSES.includes(
                 order.orderStatus
               );
@@ -438,16 +422,6 @@ export default function MyOrdersPage() {
                         <Eye className="h-4 w-4" />
                         <span className="hidden sm:inline">View</span>
                       </button>
-                      {canEdit ? (
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(order)}
-                          className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-medium text-white hover:bg-amber-600 sm:px-4"
-                        >
-                          <Pencil className="h-4 w-4" />
-                          <span className="hidden sm:inline">Edit</span>
-                        </button>
-                      ) : null}
                       {canDownload ? (
                         <button
                           type="button"
@@ -549,16 +523,6 @@ export default function MyOrdersPage() {
                         >
                           <Eye className="h-4 w-4" />
                         </button>
-                        {canEdit ? (
-                          <button
-                            type="button"
-                            onClick={() => handleEdit(order)}
-                            className="inline-flex items-center justify-center rounded-lg bg-amber-500 p-2 text-white hover:bg-amber-600"
-                            title="Edit"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                        ) : null}
                         {canDownload ? (
                           <button
                             type="button"
@@ -583,10 +547,10 @@ export default function MyOrdersPage() {
           </div>
         )}
 
-        {/* View modal */}
+        {/* ───────────── VIEW MODAL (full details) ───────────── */}
         {activeOrder ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
-            <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl">
+            <div className="flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[28px] bg-white shadow-2xl">
               {/* Header */}
               <div className="border-b border-slate-200 bg-white px-6 py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -599,16 +563,6 @@ export default function MyOrdersPage() {
                     </h2>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    {EDITABLE_STATUSES.includes(activeOrder.orderStatus) ? (
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(activeOrder)}
-                        className="inline-flex items-center gap-2 rounded-xl bg-amber-500 px-3 py-2 text-sm font-medium text-white hover:bg-amber-600 sm:px-4"
-                      >
-                        <Pencil className="h-4 w-4" />
-                        <span className="hidden sm:inline">Edit</span>
-                      </button>
-                    ) : null}
                     {!INVOICE_HIDDEN_STATUSES.includes(
                       activeOrder.orderStatus
                     ) ? (
@@ -663,11 +617,13 @@ export default function MyOrdersPage() {
               {/* Body */}
               <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 px-6 py-6">
                 <div className="grid gap-6 lg:grid-cols-[1.05fr_1fr]">
+                  {/* ═════════ LEFT COLUMN ═════════ */}
                   <section className="space-y-5">
+                    {/* Shipping Details */}
                     <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                       <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                         <User className="h-4 w-4 text-teal-600" /> Shipping
-                        details
+                        Details
                       </h3>
                       <div className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
                         <p>
@@ -681,6 +637,10 @@ export default function MyOrdersPage() {
                         <p>
                           <span className="text-slate-400">Phone:</span>{" "}
                           {activeOrder.customerSnapshot?.phone || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Company:</span>{" "}
+                          {activeOrder.customerSnapshot?.companyName || "—"}
                         </p>
                         <p className="sm:col-span-2">
                           <span className="text-slate-400">Address:</span>{" "}
@@ -700,19 +660,79 @@ export default function MyOrdersPage() {
                           <span className="text-slate-400">Zip:</span>{" "}
                           {activeOrder.customerSnapshot?.zipCode || "—"}
                         </p>
+                        <p>
+                          <span className="text-slate-400">WhatsApp:</span>{" "}
+                          {activeOrder.customerSnapshot?.whatsappNumber || "—"}
+                        </p>
+                        
                       </div>
                     </div>
 
+                    {/* Invoice / Quote Meta */}
+                    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                      <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                        <FileText className="h-4 w-4 text-teal-600" /> Invoice /
+                        Quote Meta
+                      </h3>
+                      <div className="mt-3 grid gap-2 text-sm text-slate-700 sm:grid-cols-2">
+                        <p>
+                          <span className="text-slate-400">Issue date:</span>{" "}
+                          {formatDateLabel(activeOrder.invoiceIssueDate)}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Validity date:</span>{" "}
+                          {formatDateLabel(activeOrder.invoiceValidityDate)}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Payment terms:</span>{" "}
+                          {activeOrder.paymentTerms || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">
+                            Production time:
+                          </span>{" "}
+                          {activeOrder.productionTime || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">
+                            Port of loading:
+                          </span>{" "}
+                          {activeOrder.portOfLoading || "—"}
+                        </p>
+                        <p>
+                          <span className="text-slate-400">Incoterms:</span>{" "}
+                          {activeOrder.incoterms || "—"}
+                        </p>
+                        <p className="sm:col-span-2">
+                          <span className="text-slate-400">
+                            Delivery address:
+                          </span>{" "}
+                          {activeOrder.deliveryAddress || "—"}
+                        </p>
+                        <div className="sm:col-span-2">
+                          <span className="text-slate-400">Bank details:</span>
+                          <p className="mt-1 whitespace-pre-wrap text-slate-700">
+                            {activeOrder.bankDetails || "—"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Payment Summary */}
                     <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                       <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                         <Wallet className="h-4 w-4 text-teal-600" /> Payment
+                        Summary
                       </h3>
                       <div className="mt-3 space-y-1.5 text-sm text-slate-700">
                         <div className="flex justify-between">
-                          <span className="text-slate-400">Subtotal</span>
+                          <span className="text-slate-400">
+                            Product subtotal
+                          </span>
                           <span>
                             {formatCurrency(
-                              activeOrder.productSubtotal || activeOrder.subtotal
+                              activeOrder.productSubtotal ||
+                                activeOrder.subtotal
                             )}
                           </span>
                         </div>
@@ -742,9 +762,42 @@ export default function MyOrdersPage() {
                           <span className="text-slate-400">Paid</span>
                           <span>{formatCurrency(activeOrder.paidAmount)}</span>
                         </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">Balance due</span>
+                          <span className="font-semibold text-slate-900">
+                            {formatCurrency(
+                              Math.max(
+                                Number(activeOrder.total || 0) -
+                                  Number(activeOrder.paidAmount || 0),
+                                0
+                              )
+                            )}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-slate-400">
+                            Payment method
+                          </span>
+                          <span>
+                            {String(
+                              activeOrder.paymentMethod || "bank"
+                            ).replace(/-/g, " ")}
+                          </span>
+                        </div>
+                        {activeOrder.paymentNotes ? (
+                          <div className="mt-2 border-t border-slate-200 pt-2">
+                            <span className="text-slate-400">
+                              Payment note:
+                            </span>
+                            <p className="mt-1 whitespace-pre-wrap">
+                              {activeOrder.paymentNotes}
+                            </p>
+                          </div>
+                        ) : null}
                       </div>
                     </div>
 
+                    {/* Items */}
                     {Array.isArray(activeOrder.items) &&
                     activeOrder.items.length > 0 ? (
                       <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
@@ -784,13 +837,25 @@ export default function MyOrdersPage() {
                                     </p>
                                   </div>
                                   <div className="mt-1 grid gap-1 text-xs text-slate-600 sm:grid-cols-2">
-                                    {item.brand ? <p>Brand: {item.brand}</p> : null}
-                                    {item.size ? <p>Size: {item.size}</p> : null}
+                                    {item.brand ? (
+                                      <p>Brand: {item.brand}</p>
+                                    ) : null}
+                                    {item.pattern ? (
+                                      <p>Pattern: {item.pattern}</p>
+                                    ) : null}
+                                    {item.size ? (
+                                      <p>Size: {item.size}</p>
+                                    ) : null}
+                                    {item.ply ? <p>Ply: {item.ply}</p> : null}
                                   </div>
                                   <div className="mt-2 grid grid-cols-2 gap-1 text-xs text-slate-600 sm:grid-cols-4">
                                     <p>Qty: {Number(item.quantity || 0)}</p>
-                                    <p>Unit: {formatCurrency(item.unitPrice)}</p>
-                                    <p>Disc: {formatCurrency(item.discount)}</p>
+                                    <p>
+                                      Unit: {formatCurrency(item.unitPrice)}
+                                    </p>
+                                    <p>
+                                      Disc: {formatCurrency(item.discount)}
+                                    </p>
                                     <p className="sm:text-right">
                                       Line: {formatCurrency(item.lineTotal)}
                                     </p>
@@ -804,45 +869,52 @@ export default function MyOrdersPage() {
                     ) : null}
                   </section>
 
+                  {/* ═════════ RIGHT COLUMN ═════════ */}
                   <aside className="space-y-5">
+                    {/* Status Timeline */}
                     <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                       <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
                         <Truck className="h-4 w-4 text-teal-600" /> Status
-                        timeline
+                        Timeline
                       </h3>
                       <ol className="mt-3 space-y-3">
-                        {(activeOrder.orderStatusHistory || []).map((entry, i) => (
-                          <li key={i} className="flex gap-3">
-                            <div className="mt-1 flex flex-col items-center">
-                              <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
-                              {i <
-                              (activeOrder.orderStatusHistory?.length || 0) -
-                                1 ? (
-                                <span className="mt-1 h-full w-px bg-slate-200" />
-                              ) : null}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-sm font-semibold text-slate-900">
-                                {entry.status}
-                              </p>
-                              <p className="text-xs text-slate-500">
-                                {formatDateTimeLabel(entry.changedAt)}
-                              </p>
-                              {entry.note ? (
-                                <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">
-                                  {entry.note}
+                        {(activeOrder.orderStatusHistory || []).map(
+                          (entry, i) => (
+                            <li key={i} className="flex gap-3">
+                              <div className="mt-1 flex flex-col items-center">
+                                <span className="h-2.5 w-2.5 rounded-full bg-teal-500" />
+                                {i <
+                                (activeOrder.orderStatusHistory?.length ||
+                                  0) -
+                                  1 ? (
+                                  <span className="mt-1 h-full w-px bg-slate-200" />
+                                ) : null}
+                              </div>
+                              <div className="min-w-0">
+                                <p className="text-sm font-semibold text-slate-900">
+                                  {entry.status}
                                 </p>
-                              ) : null}
-                            </div>
-                          </li>
-                        ))}
+                                <p className="text-xs text-slate-500">
+                                  {formatDateTimeLabel(entry.changedAt)}
+                                </p>
+                                {entry.note ? (
+                                  <p className="mt-1 whitespace-pre-wrap text-xs text-slate-600">
+                                    {entry.note}
+                                  </p>
+                                ) : null}
+                              </div>
+                            </li>
+                          )
+                        )}
                       </ol>
                     </div>
 
+                    {/* Customer Note */}
                     {activeOrder.customerSnapshot?.notes ? (
                       <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
                         <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                          <StickyNote className="h-4 w-4 text-teal-600" /> Note
+                          <StickyNote className="h-4 w-4 text-teal-600" />{" "}
+                          Customer Note
                         </h3>
                         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">
                           {activeOrder.customerSnapshot.notes}
@@ -850,25 +922,39 @@ export default function MyOrdersPage() {
                       </div>
                     ) : null}
 
-                    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-                      <h3 className="text-sm font-semibold text-slate-900">
-                        Reference
-                      </h3>
-                      <div className="mt-2 space-y-1 text-sm text-slate-600">
-                        <p>
-                          <span className="text-slate-400">Order #:</span>{" "}
-                          {activeOrder.orderNumber}
-                        </p>
-                        <p>
-                          <span className="text-slate-400">Created:</span>{" "}
-                          {formatDateTimeLabel(activeOrder.createdAt)}
-                        </p>
-                        <p>
-                          <span className="text-slate-400">Last update:</span>{" "}
-                          {formatDateTimeLabel(activeOrder.orderStatusUpdatedAt)}
-                        </p>
+                    {/* Terms & Notes */}
+                    {activeOrder.termsAndConditions ||
+                    activeOrder.additionalMessages ? (
+                      <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+                        <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                          <FileText className="h-4 w-4 text-teal-600" /> Terms
+                          &amp; Notes
+                        </h3>
+                        <div className="mt-3 space-y-3 text-sm text-slate-700">
+                          {activeOrder.termsAndConditions ? (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                Terms &amp; conditions
+                              </p>
+                              <p className="mt-1 whitespace-pre-wrap">
+                                {activeOrder.termsAndConditions}
+                              </p>
+                            </div>
+                          ) : null}
+                          {activeOrder.additionalMessages ? (
+                            <div>
+                              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                Additional message
+                              </p>
+                              <p className="mt-1 whitespace-pre-wrap">
+                                {activeOrder.additionalMessages}
+                              </p>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
+                    ) : null}
+
                   </aside>
                 </div>
               </div>
