@@ -1,6 +1,5 @@
 
 
-
 // "use client";
 
 // import React, { useState, useEffect, useRef } from "react";
@@ -38,7 +37,7 @@
 //   Trash2,
 //   ArrowUp,
 //   ArrowDown,
-//   Megaphone
+//   Megaphone,
 // } from "lucide-react";
 // import { FaWhatsapp } from "react-icons/fa";
 // import { config } from "@/config/site";
@@ -60,6 +59,24 @@
 // ];
 
 // const isKnownBusinessType = (value = "") => businessTypeOptions.includes(value);
+
+// // Convert any date-like value to "YYYY-MM-DD" (for <input type="date">),
+// // or "" when invalid/empty.
+// const toDateInputValue = (value) => {
+//   if (value === null || value === undefined || value === "") return "";
+//   const d = new Date(value);
+//   return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+// };
+
+// // Convert a "YYYY-MM-DD" input value to ISO string, or null.
+// const fromDateInputValue = (value) => {
+//   if (!value) return null;
+//   const d = new Date(`${value}T00:00:00.000Z`);
+//   return Number.isNaN(d.getTime()) ? null : d.toISOString();
+// };
+
+// // How long each toast stays on screen before auto-dismissing (ms).
+// const TOAST_DURATION = 4000;
 
 // export default function DashboardSettingsPage() {
 //   const { userProfile, updateUserProfile, user } = useAuth();
@@ -117,13 +134,11 @@
 //   const [faviconUploading, setFaviconUploading] = useState(false);
 
 //   // ----- Catalog slider draft state -----
-//   // Slides are staged locally and only persisted when "Save Slides" is clicked.
 //   const [draftSlides, setDraftSlides] = useState([]);
 //   const [slidesDirty, setSlidesDirty] = useState(false);
 //   const [savingSlides, setSavingSlides] = useState(false);
 
-
-//     // ----- Offer banner state -----
+//   // ----- Offer banner state -----
 //   const [offerBannerForm, setOfferBannerForm] = useState({
 //     enabled: true,
 //     countdownEnabled: true,
@@ -131,19 +146,24 @@
 //   });
 //   const [draftOfferSlides, setDraftOfferSlides] = useState([]);
 //   const [offerSlidesDirty, setOfferSlidesDirty] = useState(false);
-//     const [offerBannerDirty, setOfferBannerDirty] = useState(false);
+//   const [offerBannerDirty, setOfferBannerDirty] = useState(false);
 //   const [savingOfferSlides, setSavingOfferSlides] = useState(false);
 //   const [savingOfferBanner, setSavingOfferBanner] = useState(false);
 
-//     // Refs that always hold the LATEST dirty flag, usable inside effects
-//     // Refs that always hold the LATEST dirty flag, usable inside effects
+//   // Refs that always hold the LATEST dirty flag, usable inside effects
 //   // without re-triggering them.
 //   const slidesDirtyRef = useRef(false);
 //   const offerSlidesDirtyRef = useRef(false);
 //   const offerBannerDirtyRef = useRef(false);
-//   useEffect(() => { slidesDirtyRef.current = slidesDirty; }, [slidesDirty]);
-//   useEffect(() => { offerSlidesDirtyRef.current = offerSlidesDirty; }, [offerSlidesDirty]);
-//   useEffect(() => { offerBannerDirtyRef.current = offerBannerDirty; }, [offerBannerDirty]);
+//   useEffect(() => {
+//     slidesDirtyRef.current = slidesDirty;
+//   }, [slidesDirty]);
+//   useEffect(() => {
+//     offerSlidesDirtyRef.current = offerSlidesDirty;
+//   }, [offerSlidesDirty]);
+//   useEffect(() => {
+//     offerBannerDirtyRef.current = offerBannerDirty;
+//   }, [offerBannerDirty]);
 
 //   const mapProfileToFormData = (profile = {}) => ({
 //     fullName: profile?.fullName || "",
@@ -254,26 +274,32 @@
 //     });
 //   }, [role, siteSettings]);
 
+//   // Offer banner: hydrate toggles + slides.
+//   // Converts countdownTargetDate -> "YYYY-MM-DD" for <input type="date">.
+//   useEffect(() => {
+//     if (role !== "admin" || !siteSettings) return;
+//     const ob = siteSettings.offerBanner || {};
 
-// useEffect(() => {
-//   if (role !== "admin" || !siteSettings) return;
-//   const ob = siteSettings.offerBanner || {};
+//     if (!offerBannerDirtyRef.current) {
+//       setOfferBannerForm({
+//         enabled: ob.enabled !== false,
+//         countdownEnabled: ob.countdownEnabled !== false,
+//         countdownTargetDate: toDateInputValue(ob.countdownTargetDate),
+//       });
+//     }
 
-//   if (!offerBannerDirtyRef.current) {
-//     setOfferBannerForm({
-//       enabled: ob.enabled !== false,
-//       countdownEnabled: ob.countdownEnabled !== false,
-//       countdownTargetDate: ob.countdownTargetDate
-//         ? new Date(ob.countdownTargetDate).toISOString().slice(0, 10)
-//         : "",
+//     setDraftOfferSlides((prev) => {
+//       if (offerSlidesDirtyRef.current && prev.length > 0) return prev;
+//       return (Array.isArray(ob.slides) ? ob.slides : []).map((s) => ({
+//         ...s,
+//         countdownEnabled:
+//           typeof s?.countdownEnabled === "boolean"
+//             ? s.countdownEnabled
+//             : true,
+//         countdownTargetDate: toDateInputValue(s?.countdownTargetDate),
+//       }));
 //     });
-//   }
-
-//   setDraftOfferSlides((prev) => {
-//     if (offerSlidesDirtyRef.current && prev.length > 0) return prev;
-//     return Array.isArray(ob.slides) ? ob.slides : [];
-//   });
-// }, [role, siteSettings]); // note: keep deps; do NOT add offerSlidesDirty here
+//   }, [role, siteSettings]); // note: keep deps; do NOT add offerSlidesDirty here
 
 //   // Revoke object URLs for staged slides on unmount to avoid memory leaks
 //   useEffect(() => {
@@ -283,18 +309,49 @@
 //           URL.revokeObjectURL(slide.url);
 //         }
 //       });
+//       draftOfferSlides.forEach((slide) => {
+//         if (slide.isNew && slide.url?.startsWith("blob:")) {
+//           URL.revokeObjectURL(slide.url);
+//         }
+//       });
 //     };
 //     // eslint-disable-next-line react-hooks/exhaustive-deps
 //   }, []);
 
+//   // ---------------------------------------------------------------
+//   // TOAST AUTO-DISMISS
+//   // Each toast is scheduled to be removed after TOAST_DURATION ms.
+//   // Manual close clears its own timeout so no leak.
+//   // ---------------------------------------------------------------
+//   const toastTimersRef = useRef(new Map());
+
 //   const showToast = (type, message) => {
 //     const id = `${Date.now()}-${Math.random()}`;
 //     setToasts((prev) => [...prev, { id, type, message }]);
+
+//     const timer = setTimeout(() => {
+//       setToasts((prev) => prev.filter((t) => t.id !== id));
+//       toastTimersRef.current.delete(id);
+//     }, TOAST_DURATION);
+//     toastTimersRef.current.set(id, timer);
 //   };
 
 //   const closeToast = (id) => {
+//     const timer = toastTimersRef.current.get(id);
+//     if (timer) {
+//       clearTimeout(timer);
+//       toastTimersRef.current.delete(id);
+//     }
 //     setToasts((prev) => prev.filter((toast) => toast.id !== id));
 //   };
+
+//   // Clean up any pending toast timers on unmount.
+//   useEffect(() => {
+//     return () => {
+//       toastTimersRef.current.forEach((timer) => clearTimeout(timer));
+//       toastTimersRef.current.clear();
+//     };
+//   }, []);
 
 //   const handleChange = (e) => {
 //     const { name, value } = e.target;
@@ -377,9 +434,17 @@
 //     setLoading(true);
 
 //     try {
-//       const result = await updateSiteSettings(siteFormData);
+//       // IMPORTANT: only send the branding/contact sections — do NOT send
+//       // offerBanner here, otherwise the server would treat missing fields
+//       // as "clear".
+//       const result = await updateSiteSettings({
+//         branding: siteFormData.branding,
+//         contact: siteFormData.contact,
+//       });
 //       if (result.success) {
-//         setSiteFormData(mapSiteSettingsToFormData(result.settings || siteFormData));
+//         setSiteFormData(
+//           mapSiteSettingsToFormData(result.settings || siteFormData),
+//         );
 //         if (typeof refreshData === "function") {
 //           await refreshData();
 //         }
@@ -397,36 +462,26 @@
 
 //   // ----- Catalog slider: local staging handlers -----
 
-//   // const handleAddSlide = (file) => {
-//   //   if (!file) return;
-//   //   const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-//   //   const previewUrl = URL.createObjectURL(file);
+//   const handleAddSlide = (fileList) => {
+//     const files = Array.isArray(fileList)
+//       ? fileList
+//       : Array.from(fileList || []);
+//     const validFiles = files.filter(Boolean);
+//     if (validFiles.length === 0) {
+//       showToast("error", "No files selected");
+//       return;
+//     }
 
-//   //   setDraftSlides((prev) => [
-//   //     ...prev,
-//   //     { publicId: localId, url: previewUrl, isNew: true, file },
-//   //   ]);
-//   //   setSlidesDirty(true);
-//   // };
+//     const newSlides = validFiles.map((file) => ({
+//       publicId: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+//       url: URL.createObjectURL(file),
+//       isNew: true,
+//       file,
+//     }));
 
-//  const handleAddSlide = (fileList) => {
-//   const files = Array.isArray(fileList) ? fileList : Array.from(fileList || []);
-//   const validFiles = files.filter(Boolean);
-//   if (validFiles.length === 0) {
-//     showToast("error", "No files selected");
-//     return;
-//   }
-
-//   const newSlides = validFiles.map((file) => ({
-//     publicId: `local-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-//     url: URL.createObjectURL(file),
-//     isNew: true,
-//     file,
-//   }));
-
-//   setDraftSlides((prev) => [...prev, ...newSlides]);
-//   setSlidesDirty(true);
-// };
+//     setDraftSlides((prev) => [...prev, ...newSlides]);
+//     setSlidesDirty(true);
+//   };
 
 //   const handleDeleteSlide = (publicId) => {
 //     setDraftSlides((prev) => {
@@ -482,7 +537,6 @@
 //           showToast("error", res.message || "Failed to upload a slide");
 //           return;
 //         }
-//         // Resolve the newly added slide's id from the returned settings
 //         const newSlides = res.settings?.homeSlides || [];
 //         const existingPublicIds = [
 //           ...originalIds.filter((id) => keptExistingIds.includes(id)),
@@ -514,6 +568,10 @@
 //           showToast("error", orderRes.message || "Failed to reorder slides");
 //           return;
 //         }
+//         // Sync draft from server's canonical order to avoid the dirty-ref race.
+//         if (orderRes.settings?.homeSlides) {
+//           setDraftSlides(orderRes.settings.homeSlides);
+//         }
 //       }
 
 //       // 4. Refresh from source of truth
@@ -522,7 +580,6 @@
 //         latestSettings = await getSiteSettings();
 //       }
 
-//       // Revoke blob URLs for uploaded slides
 //       draftSlides.forEach((slide) => {
 //         if (slide.isNew && slide.url?.startsWith("blob:")) {
 //           URL.revokeObjectURL(slide.url);
@@ -534,22 +591,22 @@
 //         setSiteFormData(mapped);
 //         setDraftSlides(mapped.homeSlides);
 //       } else {
-//         // Fallback: rebuild from desired order + known urls
 //         const resolvedSlides = desiredOrder.map((publicId) => {
 //           const draft = draftSlides.find(
-//             (s) => (!s.isNew && s.publicId === publicId) ||
+//             (s) =>
+//               (!s.isNew && s.publicId === publicId) ||
 //               (s.isNew && uploadedMap[s.publicId] === publicId),
 //           );
-//           return {
-//             publicId,
-//             url: draft?.url || "",
-//           };
+//           return { publicId, url: draft?.url || "" };
 //         });
 //         setSiteFormData((prev) => ({ ...prev, homeSlides: resolvedSlides }));
 //         setDraftSlides(resolvedSlides);
 //       }
 
+//       // Clear dirty flag before refresh so the hydration effect doesn't
+//       // overwrite the fresh order with a stale one.
 //       setSlidesDirty(false);
+//       slidesDirtyRef.current = false;
 
 //       if (typeof refreshData === "function") {
 //         await refreshData();
@@ -564,128 +621,193 @@
 //     }
 //   };
 
+//   // ----- Offer banner: local staging handlers -----
 
 //   const handleAddOfferSlides = (fileList, durationMs) => {
-//   const files = Array.isArray(fileList) ? fileList : Array.from(fileList || []);
-//   if (files.length === 0) return;
-//   const newSlides = files.map((file) => ({
-//     publicId: `local-offer-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-//     url: URL.createObjectURL(file),
-//     isNew: true,
-//     file,
-//     durationMs: Number(durationMs) > 0 ? Number(durationMs) : 5000,
-//   }));
-//   setDraftOfferSlides((prev) => [...prev, ...newSlides]);
-//   setOfferSlidesDirty(true);
-// };
+//     const files = Array.isArray(fileList)
+//       ? fileList
+//       : Array.from(fileList || []);
+//     if (files.length === 0) return;
+//     const newSlides = files.map((file) => ({
+//       publicId: `local-offer-${Date.now()}-${Math.random()
+//         .toString(36)
+//         .slice(2)}`,
+//       url: URL.createObjectURL(file),
+//       isNew: true,
+//       file,
+//       durationMs: Number(durationMs) > 0 ? Number(durationMs) : 5000,
+//       countdownEnabled: true,
+//       countdownTargetDate: "",
+//     }));
+//     setDraftOfferSlides((prev) => [...prev, ...newSlides]);
+//     setOfferSlidesDirty(true);
+//   };
 
-// const handleDeleteOfferSlide = (publicId) => {
-//   setDraftOfferSlides((prev) => {
-//     const t = prev.find((s) => s.publicId === publicId);
-//     if (t?.isNew && t.url?.startsWith("blob:")) URL.revokeObjectURL(t.url);
-//     return prev.filter((s) => s.publicId !== publicId);
-//   });
-//   setOfferSlidesDirty(true);
-// };
-
-// const handleMoveOfferSlide = (index, dir) => {
-//   const t = index + dir;
-//   if (t < 0 || t >= draftOfferSlides.length) return;
-//   setDraftOfferSlides((prev) => {
-//     const n = [...prev];
-//     [n[index], n[t]] = [n[t], n[index]];
-//     return n;
-//   });
-//   setOfferSlidesDirty(true);
-// };
-
-// const handleOfferDurationChange = (publicId, value) => {
-//   const ms = Math.max(1000, Number(value) * 1000 || 5000);
-//   setDraftOfferSlides((prev) =>
-//     prev.map((s) => (s.publicId === publicId ? { ...s, durationMs: ms } : s)),
-//   );
-//   setOfferSlidesDirty(true);
-// };
-
-// const handleSaveOfferSlides = async () => {
-//   setSavingOfferSlides(true);
-//   try {
-//     // Snapshot persisted + staged
-//     const originalIds = (siteSettings?.offerBanner?.slides || []).map((s) => s.publicId).filter(Boolean);
-//     const keptExisting = draftOfferSlides.filter((s) => !s.isNew).map((s) => s.publicId);
-
-//     // 1. delete removed
-//     for (const id of originalIds.filter((id) => !keptExisting.includes(id))) {
-//       const res = await deleteOfferBannerSlide(id);
-//       if (!res.success) throw new Error(res.message || "Delete failed");
-//     }
-
-//     // 2. upload new, map localId -> real id
-//     const map = {};
-//     for (const s of draftOfferSlides) {
-//       if (!s.isNew) continue;
-//       const res = await addOfferBannerSlide(s.file, s.durationMs);
-//       if (!res.success) throw new Error(res.message || "Upload failed");
-//       const all = res.settings?.offerBanner?.slides || [];
-//       const existing = [...keptExisting, ...Object.values(map)];
-//       const created = all.find((x) => !existing.includes(x.publicId));
-//       if (!created) throw new Error("Uploaded slide could not be matched");
-//       map[s.publicId] = created.publicId;
-//     }
-
-//     // 3. reorder + persist durations
-//     const desired = draftOfferSlides
-//       .map((s) => (s.isNew ? map[s.publicId] : s.publicId))
-//       .filter(Boolean);
-//     const durations = {};
-//     draftOfferSlides.forEach((s) => {
-//       const id = s.isNew ? map[s.publicId] : s.publicId;
-//       if (id) durations[id] = s.durationMs;
+//   const handleDeleteOfferSlide = (publicId) => {
+//     setDraftOfferSlides((prev) => {
+//       const t = prev.find((s) => s.publicId === publicId);
+//       if (t?.isNew && t.url?.startsWith("blob:")) URL.revokeObjectURL(t.url);
+//       return prev.filter((s) => s.publicId !== publicId);
 //     });
+//     setOfferSlidesDirty(true);
+//   };
 
-//     if (desired.length > 0) {
-//       const res = await reorderOfferBannerSlides(desired, durations);
-//       if (!res.success) throw new Error(res.message || "Reorder failed");
-//     }
+//   const handleMoveOfferSlide = (index, dir) => {
+//     const t = index + dir;
+//     if (t < 0 || t >= draftOfferSlides.length) return;
+//     setDraftOfferSlides((prev) => {
+//       const n = [...prev];
+//       [n[index], n[t]] = [n[t], n[index]];
+//       return n;
+//     });
+//     setOfferSlidesDirty(true);
+//   };
 
-//     // 4. refresh
+//   const handleOfferDurationChange = (publicId, value) => {
+//     const ms = Math.max(1000, Number(value) * 1000 || 5000);
+//     setDraftOfferSlides((prev) =>
+//       prev.map((s) =>
+//         s.publicId === publicId ? { ...s, durationMs: ms } : s,
+//       ),
+//     );
+//     setOfferSlidesDirty(true);
+//   };
+
+//   const handleOfferCountdownChange = (publicId, value) => {
+//     setDraftOfferSlides((prev) =>
+//       prev.map((s) =>
+//         s.publicId === publicId ? { ...s, countdownTargetDate: value } : s,
+//       ),
+//     );
+//     setOfferSlidesDirty(true);
+//   };
+
+//   const handleOfferSlideCountdownEnabledChange = (publicId, enabled) => {
+//     setDraftOfferSlides((prev) =>
+//       prev.map((s) =>
+//         s.publicId === publicId ? { ...s, countdownEnabled: enabled } : s,
+//       ),
+//     );
+//     setOfferSlidesDirty(true);
+//   };
+
+//   const handleSaveOfferSlides = async () => {
+//     setSavingOfferSlides(true);
+//     try {
+//       // Snapshot persisted + staged
+//       const originalIds = (siteSettings?.offerBanner?.slides || [])
+//         .map((s) => s.publicId)
+//         .filter(Boolean);
+//       const keptExisting = draftOfferSlides
+//         .filter((s) => !s.isNew)
+//         .map((s) => s.publicId);
+
+//       // 1. Delete removed slides
+//       for (const id of originalIds.filter(
+//         (id) => !keptExisting.includes(id),
+//       )) {
+//         const res = await deleteOfferBannerSlide(id);
+//         if (!res.success) throw new Error(res.message || "Delete failed");
+//       }
+
+//       // 2. Upload new slides, map localId -> real id
+//       const map = {};
+//       for (const s of draftOfferSlides) {
+//         if (!s.isNew) continue;
+//         const res = await addOfferBannerSlide(s.file, {
+//           durationMs: s.durationMs,
+//           countdownEnabled: s.countdownEnabled !== false,
+//           countdownTargetDate: fromDateInputValue(s.countdownTargetDate),
+//         });
+//         if (!res.success) throw new Error(res.message || "Upload failed");
+//         const all = res.settings?.offerBanner?.slides || [];
+//         const existing = [...keptExisting, ...Object.values(map)];
+//         const created = all.find((x) => !existing.includes(x.publicId));
+//         if (!created) throw new Error("Uploaded slide could not be matched");
+//         map[s.publicId] = created.publicId;
+//       }
+
+//       // 3. Reorder + persist durations + countdown config
+//       const desired = draftOfferSlides
+//         .map((s) => (s.isNew ? map[s.publicId] : s.publicId))
+//         .filter(Boolean);
+
+//       const durations = {};
+//       const countdowns = {};
+//       draftOfferSlides.forEach((s) => {
+//         const id = s.isNew ? map[s.publicId] : s.publicId;
+//         if (!id) return;
+//         durations[id] = s.durationMs;
+//         countdowns[id] = {
+//           enabled: s.countdownEnabled !== false,
+//           targetDate: fromDateInputValue(s.countdownTargetDate),
+//         };
+//       });
+
+//       if (desired.length > 0) {
+//         const res = await reorderOfferBannerSlides(
+//           desired,
+//           durations,
+//           countdowns,
+//         );
+//         if (!res.success) throw new Error(res.message || "Reorder failed");
+
+//         // Sync draft from server's canonical order.
+//         if (res.settings?.offerBanner?.slides) {
+//           setDraftOfferSlides(
+//             res.settings.offerBanner.slides.map((s) => ({
+//               ...s,
+//               countdownEnabled: s.countdownEnabled !== false,
+//               countdownTargetDate: toDateInputValue(s.countdownTargetDate),
+//             })),
+//           );
+//         }
+//       }
+
+//       // Clear dirty flag BEFORE refreshing so the hydration effect doesn't
+//       // overwrite the fresh order with a stale one.
 //       setOfferSlidesDirty(false);
-//     if (typeof refreshData === "function") await refreshData();
- 
-//     showToast("success", "Offer slides saved!");
-//   } catch (e) {
-//     console.error(e);
-//     showToast("error", e.message || "Error saving offer slides");
-//   } finally {
-//     setSavingOfferSlides(false);
-//   }
-// };
+//       offerSlidesDirtyRef.current = false;
 
-// const handleSaveOfferBannerSettings = async (e) => {
-//   e.preventDefault();
-//   setSavingOfferBanner(true);
-//   try {
-//     const res = await updateSiteSettings({
-//       branding: siteFormData.branding,
-//       contact: siteFormData.contact,
-//       offerBanner: {
-//         enabled: offerBannerForm.enabled,
-//         countdownEnabled: offerBannerForm.countdownEnabled,
-//         countdownTargetDate: offerBannerForm.countdownTargetDate || null,
-//         // slides intentionally omitted — managed by the dedicated slide endpoints
-//       },
-//     });
-//   if (!res.success) throw new Error(res.message);
-// setOfferBannerDirty(false);          // ← ADD THIS LINE
-// if (typeof refreshData === "function") await refreshData();
-// showToast("success", "Offer banner settings saved!");
-//   } catch (e) {
-//     console.error(e);
-//     showToast("error", e.message || "Error saving offer banner");
-//   } finally {
-//     setSavingOfferBanner(false);
-//   }
-// };
+//       if (typeof refreshData === "function") await refreshData();
+
+//       showToast("success", "Offer slides saved!");
+//     } catch (e) {
+//       console.error(e);
+//       showToast("error", e.message || "Error saving offer slides");
+//     } finally {
+//       setSavingOfferSlides(false);
+//     }
+//   };
+
+//   const handleSaveOfferBannerSettings = async (e) => {
+//     e.preventDefault();
+//     setSavingOfferBanner(true);
+//     try {
+//       const res = await updateSiteSettings({
+//         branding: siteFormData.branding,
+//         contact: siteFormData.contact,
+//         offerBanner: {
+//           enabled: offerBannerForm.enabled,
+//           countdownEnabled: offerBannerForm.countdownEnabled,
+//           countdownTargetDate: fromDateInputValue(
+//             offerBannerForm.countdownTargetDate,
+//           ),
+//           // slides intentionally omitted — managed by the dedicated slide endpoints
+//         },
+//       });
+//       if (!res.success) throw new Error(res.message);
+//       setOfferBannerDirty(false);
+//       offerBannerDirtyRef.current = false;
+//       if (typeof refreshData === "function") await refreshData();
+//       showToast("success", "Offer banner settings saved!");
+//     } catch (e) {
+//       console.error(e);
+//       showToast("error", e.message || "Error saving offer banner");
+//     } finally {
+//       setSavingOfferBanner(false);
+//     }
+//   };
 
 //   const handlePasswordChange = (e) => {
 //     const { name, value } = e.target;
@@ -751,7 +873,6 @@
 //     e.preventDefault();
 //     setLoading(true);
 
-//     // Validation
 //     if (!passwordData.currentPassword) {
 //       showToast("error", "Current password is required");
 //       setLoading(false);
@@ -783,14 +904,12 @@
 //         return;
 //       }
 
-//       // Re-authenticate user with current password
 //       await signInWithEmailAndPassword(
 //         auth,
 //         user.email,
 //         passwordData.currentPassword,
 //       );
 
-//       // Update password
 //       await updatePassword(auth.currentUser, passwordData.newPassword);
 
 //       showToast("success", "Password changed successfully!");
@@ -818,7 +937,12 @@
 //     setLoading(true);
 
 //     try {
-//       const result = await updateSiteSettings(siteFormData);
+//       // Send ONLY the branding/contact sections to avoid clobbering
+//       // offerBanner fields.
+//       const result = await updateSiteSettings({
+//         branding: siteFormData.branding,
+//         contact: siteFormData.contact,
+//       });
 //       if (result.success) {
 //         setSiteFormData(
 //           mapSiteSettingsToFormData(result.settings || siteFormData),
@@ -853,7 +977,7 @@
 
 //   const tabs = [
 //     { id: "profile", label: "Personal Info", icon: UserIcon },
-//       ...(!isAdminEditingCustomer && isGoogleLogin === false
+//     ...(!isAdminEditingCustomer && isGoogleLogin === false
 //       ? [{ id: "password", label: "Password", icon: Lock }]
 //       : []),
 //     { id: "address", label: "Address", icon: MapPin },
@@ -867,9 +991,11 @@
 //       : []),
 //   ];
 
+//   const todayIso = new Date().toISOString().slice(0, 10);
+
 //   return (
 //     <DashboardLayout>
-//       <div className="max-w-5xl mx-auto">
+//       <div className="max-w-5xl mx-auto min-w-0">
 //         {/* Toast Notifications */}
 //         <div className="fixed top-6 right-6 z-[100] space-y-3 w-[92vw] max-w-sm">
 //           {toasts.map((toast) => {
@@ -914,7 +1040,7 @@
 
 //         {/* Header */}
 //         <div className="mb-8">
-//           <h1 className="text-4xl font-bold bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent">
+//           <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent break-words">
 //             {isAdminEditingCustomer ? "Edit Customer" : "Settings & Profile"}
 //           </h1>
 //           <p className="text-gray-600 mt-2">
@@ -940,34 +1066,40 @@
 //           </div>
 //         )}
 
-//         {/* Tabs */}
-//         <div className="flex gap-2 mb-8 bg-white rounded-xl shadow-lg p-1.5 border border-gray-100">
-//           {tabs.map((tab) => {
-//             const Icon = tab.icon;
-//             return (
-//               <button
-//                 key={tab.id}
-//                 onClick={() => setActiveTab(tab.id)}
-//                 className={`flex items-center gap-2 px-6 py-3 rounded-lg font-semibold transition-all duration-300 ${
-//                   activeTab === tab.id
-//                     ? "bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-lg scale-105"
-//                     : "text-gray-700 hover:bg-gray-100 hover:text-teal-600"
-//                 }`}
-//               >
-//                 <Icon className="w-5 h-5" />
-//                 {tab.label}
-//               </button>
-//             );
-//           })}
+//         {/* Tabs — horizontally scrollable so they never wrap/overflow */}
+//         <div className="mb-8 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+//           <div
+//             className="flex flex-nowrap gap-2 p-1.5 overflow-x-auto scroll-smooth
+//                        [scrollbar-width:none] [-ms-overflow-style:none]
+//                        [&::-webkit-scrollbar]:hidden"
+//           >
+//             {tabs.map((tab) => {
+//               const Icon = tab.icon;
+//               return (
+//                 <button
+//                   key={tab.id}
+//                   onClick={() => setActiveTab(tab.id)}
+//                   className={`flex-shrink-0 flex items-center gap-2 px-4 sm:px-6 py-3 rounded-lg font-semibold whitespace-nowrap transition-all duration-300 ${
+//                     activeTab === tab.id
+//                       ? "bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-lg scale-105"
+//                       : "text-gray-700 hover:bg-gray-100 hover:text-teal-600"
+//                   }`}
+//                 >
+//                   <Icon className="w-5 h-5 flex-shrink-0" />
+//                   {tab.label}
+//                 </button>
+//               );
+//             })}
+//           </div>
 //         </div>
 
-//         {/* Tab Content */}
-//         <div className="bg-white rounded-xl shadow-xl border border-gray-100">
+//         {/* Tab Content — contained so nothing overflows horizontally */}
+//         <div className="bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden min-w-0">
 //           {/* Profile Tab */}
 //           {activeTab === "profile" && (
-//             <div className="p-10">
+//             <div className="p-6 sm:p-10 min-w-0">
 //               <div className="mb-8">
-//                 <h2 className="text-3xl font-bold text-gray-800">
+//                 <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
 //                   Personal Information
 //                 </h2>
 //                 <p className="text-gray-600 mt-2">
@@ -1128,9 +1260,9 @@
 
 //           {/* Address Tab */}
 //           {activeTab === "address" && (
-//             <div className="p-10">
+//             <div className="p-6 sm:p-10 min-w-0">
 //               <div className="mb-8">
-//                 <h2 className="text-3xl font-bold text-gray-800">
+//                 <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
 //                   Delivery Address
 //                 </h2>
 //                 <p className="text-gray-600 mt-2">
@@ -1138,7 +1270,6 @@
 //                 </p>
 //               </div>
 //               <form onSubmit={handleSubmitProfile} className="space-y-7">
-//                 {/* Street Address */}
 //                 <div>
 //                   <label className="block text-sm font-bold text-gray-800 mb-3">
 //                     Street Address
@@ -1153,7 +1284,6 @@
 //                   />
 //                 </div>
 
-//                 {/* Grid: City and State */}
 //                 <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
 //                   <div>
 //                     <label className="block text-sm font-bold text-gray-800 mb-3">
@@ -1184,7 +1314,6 @@
 //                   </div>
 //                 </div>
 
-//                 {/* Grid: Postal Code and Country */}
 //                 <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
 //                   <div>
 //                     <label className="block text-sm font-bold text-gray-800 mb-3">
@@ -1215,7 +1344,6 @@
 //                   </div>
 //                 </div>
 
-//                 {/* Address Preview */}
 //                 {(formData.address.street ||
 //                   formData.address.city ||
 //                   formData.address.state ||
@@ -1225,7 +1353,7 @@
 //                     <p className="text-sm font-bold text-teal-800 mb-3 flex items-center gap-2">
 //                       <MapPin className="w-5 h-5" /> Address Preview:
 //                     </p>
-//                     <div className="text-gray-700 font-medium leading-relaxed text-lg">
+//                     <div className="text-gray-700 font-medium leading-relaxed text-lg break-words">
 //                       {formData.address.street && (
 //                         <div>{formData.address.street}</div>
 //                       )}
@@ -1249,7 +1377,6 @@
 //                   </div>
 //                 )}
 
-//                 {/* Submit Button */}
 //                 <button
 //                   type="submit"
 //                   disabled={loading}
@@ -1272,9 +1399,9 @@
 //           {activeTab === "password" &&
 //             !isAdminEditingCustomer &&
 //             isGoogleLogin === false && (
-//               <div className="p-10">
+//               <div className="p-6 sm:p-10 min-w-0">
 //                 <div className="mb-8">
-//                   <h2 className="text-3xl font-bold text-gray-800">
+//                   <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
 //                     Change Password
 //                   </h2>
 //                   <p className="text-gray-600 mt-2">
@@ -1283,9 +1410,7 @@
 //                 </div>
 
 //                 <form onSubmit={handleSubmitPassword} className="space-y-7">
-//                   {/* Grid: Current Password and New Password */}
 //                   <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-//                     {/* Current Password */}
 //                     <div>
 //                       <label className="block text-sm font-bold text-gray-800 mb-3">
 //                         Current Password <span className="text-red-500">*</span>
@@ -1316,7 +1441,6 @@
 //                       </div>
 //                     </div>
 
-//                     {/* New Password */}
 //                     <div>
 //                       <label className="block text-sm font-bold text-gray-800 mb-3">
 //                         New Password <span className="text-red-500">*</span>
@@ -1349,7 +1473,6 @@
 //                     </div>
 //                   </div>
 
-//                   {/* Confirm Password */}
 //                   <div className="md:col-span-1">
 //                     <label className="block text-sm font-bold text-gray-800 mb-3">
 //                       Confirm Password <span className="text-red-500">*</span>
@@ -1380,7 +1503,6 @@
 //                     </div>
 //                   </div>
 
-//                   {/* Password Requirements */}
 //                   <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-5 rounded-xl border-2 border-blue-200 mt-8">
 //                     <p className="text-sm font-bold text-blue-900 mb-3">
 //                       Password Requirements:
@@ -1398,7 +1520,6 @@
 //                     </ul>
 //                   </div>
 
-//                   {/* Submit Button */}
 //                   <button
 //                     type="submit"
 //                     disabled={loading}
@@ -1419,9 +1540,9 @@
 
 //           {/* Branding Tab - Admin Only */}
 //           {activeTab === "branding" && role === "admin" && (
-//             <div className="p-10">
+//             <div className="p-6 sm:p-10 min-w-0">
 //               <div className="mb-8">
-//                 <h2 className="text-3xl font-bold text-gray-800">
+//                 <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
 //                   Site Branding
 //                 </h2>
 //                 <p className="text-gray-600 mt-2">
@@ -1431,7 +1552,6 @@
 //               </div>
 
 //               <form onSubmit={handleSubmitBranding} className="space-y-7">
-//                 {/* Site Name + Tagline */}
 //                 <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
 //                   <div className="space-y-3">
 //                     <label className="block text-sm font-bold text-gray-800">
@@ -1478,15 +1598,14 @@
 //                 </button>
 //               </form>
 
-//               {/* Logo + Favicon upload */}
 //               <div className="grid grid-cols-1 md:grid-cols-2 gap-7 mt-10">
 //                 {/* Logo */}
-//                 <div className="rounded-xl border-2 border-gray-200 p-6">
+//                 <div className="rounded-xl border-2 border-gray-200 p-6 min-w-0">
 //                   <label className="block text-sm font-bold text-gray-800 mb-4">
 //                     Logo
 //                   </label>
 //                   <div className="flex items-center gap-4 mb-4">
-//                     <div className="w-28 h-20 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden">
+//                     <div className="w-28 h-20 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
 //                       {siteFormData.branding.logo.url ? (
 //                         // eslint-disable-next-line @next/next/no-img-element
 //                         <img
@@ -1498,7 +1617,7 @@
 //                         <ImageIcon className="w-8 h-8 text-gray-300" />
 //                       )}
 //                     </div>
-//                     <p className="text-xs text-gray-500 font-medium">
+//                     <p className="text-xs text-gray-500 font-medium break-words">
 //                       Recommended: transparent PNG/SVG, around 150×48px.
 //                     </p>
 //                   </div>
@@ -1529,12 +1648,12 @@
 //                 </div>
 
 //                 {/* Favicon */}
-//                 <div className="rounded-xl border-2 border-gray-200 p-6">
+//                 <div className="rounded-xl border-2 border-gray-200 p-6 min-w-0">
 //                   <label className="block text-sm font-bold text-gray-800 mb-4">
 //                     Favicon
 //                   </label>
 //                   <div className="flex items-center gap-4 mb-4">
-//                     <div className="w-16 h-16 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden">
+//                     <div className="w-16 h-16 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
 //                       {siteFormData.branding.favicon.url ? (
 //                         // eslint-disable-next-line @next/next/no-img-element
 //                         <img
@@ -1546,7 +1665,7 @@
 //                         <ImageIcon className="w-7 h-7 text-gray-300" />
 //                       )}
 //                     </div>
-//                     <p className="text-xs text-gray-500 font-medium">
+//                     <p className="text-xs text-gray-500 font-medium break-words">
 //                       Recommended: square PNG/ICO, 32×32px or 64×64px.
 //                     </p>
 //                   </div>
@@ -1581,10 +1700,10 @@
 
 //           {/* Home Slider Tab - Admin Only (Staged / Save-on-click) */}
 //           {activeTab === "home-slider" && role === "admin" && (
-//             <div className="p-10">
+//             <div className="p-6 sm:p-10 min-w-0">
 //               <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-//                 <div>
-//                   <h2 className="text-3xl font-bold text-gray-800">
+//                 <div className="min-w-0">
+//                   <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
 //                     Home Page Slider
 //                   </h2>
 //                   <p className="text-gray-600 mt-2">
@@ -1594,33 +1713,32 @@
 //                     </span>{" "}
 //                     to apply changes to the live site.
 //                   </p>
-//                      <p className="text-sm text-gray-400 font-medium">
-//                 (Tip: Use   images (around 465 × 644px) for the best fit.)
-               
-//                 </p>
+//                   <p className="text-sm text-gray-400 font-medium">
+//                     (Tip: Use images around 465 × 644px for the best fit.)
+//                   </p>
 //                 </div>
 //                 <div className="flex flex-wrap items-center gap-3">
 //                   {slidesDirty && (
-//                     <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
+//                     <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
 //                       Unsaved changes
 //                     </span>
 //                   )}
-//                  <label className="inline-flex items-center gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2.5 px-5 rounded-xl transition-all duration-300 shadow-md whitespace-nowrap">
-//   <Upload className="w-4 h-4" />
-//   Add Slides
-//   <input
-//     type="file"
-//     accept="image/*"
-//     multiple
-//     className="hidden"
-//     disabled={savingSlides}
-//    onChange={(e) => {
-//   const files = Array.from(e.target.files || []); // materialize first
-//   e.target.value = "";                            // now safe to reset
-//   handleAddSlide(files);
-// }}
-//   />
-// </label>
+//                   <label className="inline-flex items-center gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2.5 px-5 rounded-xl transition-all duration-300 shadow-md whitespace-nowrap">
+//                     <Upload className="w-4 h-4" />
+//                     Add Slides
+//                     <input
+//                       type="file"
+//                       accept="image/*"
+//                       multiple
+//                       className="hidden"
+//                       disabled={savingSlides}
+//                       onChange={(e) => {
+//                         const files = Array.from(e.target.files || []);
+//                         e.target.value = "";
+//                         handleAddSlide(files);
+//                       }}
+//                     />
+//                   </label>
 //                   <button
 //                     type="button"
 //                     onClick={handleSaveSlides}
@@ -1647,7 +1765,7 @@
 //                   <Images className="w-12 h-12 text-gray-300 mx-auto mb-3" />
 //                   <p className="text-gray-600 font-medium">
 //                     No custom slides yet. Click{" "}
-//                     <span className="font-semibold">Add Slide</span> to upload
+//                     <span className="font-semibold">Add Slides</span> to upload
 //                     images, then click{" "}
 //                     <span className="font-semibold">Save Slides</span> to apply.
 //                   </p>
@@ -1657,12 +1775,12 @@
 //                   {draftSlides.map((slide, index) => (
 //                     <div
 //                       key={slide.publicId || index}
-//                       className="flex items-center gap-4 rounded-xl border-2 border-gray-200 p-4"
+//                       className="flex items-center gap-4 rounded-xl border-2 border-gray-200 p-4 min-w-0"
 //                     >
 //                       <span className="flex-shrink-0 w-8 h-8 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center">
 //                         {index + 1}
 //                       </span>
-//                       <div className="w-40 h-24 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+//                       <div className="w-24 sm:w-40 h-16 sm:h-24 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
 //                         {/* eslint-disable-next-line @next/next/no-img-element */}
 //                         <img
 //                           src={slide.url}
@@ -1671,12 +1789,12 @@
 //                         />
 //                       </div>
 //                       {slide.isNew && (
-//                         <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded">
+//                         <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded flex-shrink-0">
 //                           NEW
 //                         </span>
 //                       )}
-//                       <div className="flex-1" />
-//                       <div className="flex items-center gap-2">
+//                       <div className="flex-1 min-w-0" />
+//                       <div className="flex items-center gap-2 flex-shrink-0">
 //                         <button
 //                           type="button"
 //                           onClick={() => handleMoveSlide(index, -1)}
@@ -1711,16 +1829,14 @@
 //                   ))}
 //                 </div>
 //               )}
-
-            
 //             </div>
 //           )}
 
 //           {/* Website Contact Tab - Admin Only */}
 //           {activeTab === "site-settings" && role === "admin" && (
-//             <div className="p-10">
+//             <div className="p-6 sm:p-10 min-w-0">
 //               <div className="mb-8">
-//                 <h2 className="text-3xl font-bold text-gray-800">
+//                 <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
 //                   Website Contact Settings
 //                 </h2>
 //                 <p className="text-gray-600 mt-2">
@@ -1794,11 +1910,11 @@
 //                   <p className="text-sm font-bold text-blue-900 mb-2">
 //                     Preview
 //                   </p>
-//                   <p className="text-sm text-blue-800 font-medium">
+//                   <p className="text-sm text-blue-800 font-medium break-words">
 //                     Footer:{" "}
 //                     {siteFormData.contact.footerWhatsAppDisplay || "Not set"}
 //                   </p>
-//                   <p className="text-sm text-blue-800 font-medium">
+//                   <p className="text-sm text-blue-800 font-medium break-words">
 //                     Floating:{" "}
 //                     {siteFormData.contact.floatingWhatsAppDisplay || "Not set"}
 //                   </p>
@@ -1821,211 +1937,313 @@
 //               </form>
 //             </div>
 //           )}
+
+//           {/* Offer Banner Tab - Admin Only */}
 //           {activeTab === "offer-banner" && role === "admin" && (
-//   <div className="p-10">
-//     <div className="mb-8">
-//       <h2 className="text-3xl font-bold text-gray-800">Offer Banner</h2>
-//       <p className="text-gray-600 mt-2">
-//         Manage banner slides (each with its own display time) and the countdown.
-//       </p>
-//     </div>
-
-//     {/* Master toggles */}
-//     <form onSubmit={handleSaveOfferBannerSettings} className="space-y-6">
-//       <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-//         <label className="flex items-center gap-3 cursor-pointer">
-//          <input
-//   type="checkbox"
-//   checked={offerBannerForm.enabled}
-//   onChange={(e) => {
-//     setOfferBannerDirty(true);
-//     setOfferBannerForm((p) => ({ ...p, enabled: e.target.checked }));
-//   }}
-//   className="w-5 h-5 accent-teal-600"
-// />
-//           <span className="text-sm font-bold text-gray-800">Show banner on site</span>
-//         </label>
-
-//         <label className="flex items-center gap-3 cursor-pointer">
-//          <input
-//   type="checkbox"
-//   checked={offerBannerForm.countdownEnabled}
-//   onChange={(e) => {
-//     setOfferBannerDirty(true);
-//     setOfferBannerForm((p) => ({
-//       ...p,
-//       countdownEnabled: e.target.checked,
-//     }));
-//   }}
-//   className="w-5 h-5 accent-teal-600"
-// />
-//           <span className="text-sm font-bold text-gray-800">Show countdown timer</span>
-//         </label>
-//       </div>
-
-//       <div>
-//         <label className="block text-sm font-bold text-gray-800 mb-3">
-//           Countdown Target Date
-//         </label>
-//        <input
-//   type="date"
-//   value={offerBannerForm.countdownTargetDate}
-//   onChange={(e) => {
-//     setOfferBannerDirty(true);
-//     setOfferBannerForm((p) => ({
-//       ...p,
-//       countdownTargetDate: e.target.value,
-//     }));
-//   }}
-//   className="w-full md:w-72 px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500"
-// />
-//       </div>
-
-//     <div className="flex items-center gap-3">
-//   {offerBannerDirty && (
-//     <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
-//       Unsaved changes
-//     </span>
-//   )}
-//   <button
-//     type="submit"
-//     disabled={savingOfferBanner}
-//     className="bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-8 rounded-xl shadow-lg"
-//   >
-//     {savingOfferBanner ? "Saving..." : "Save Banner Settings"}
-//   </button>
-// </div>
-//     </form>
-
-//     {/* Slides manager */}
-//     <div className="mt-12">
-//       <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-//         <h3 className="text-xl font-bold text-gray-800">Banner Slides</h3>
-//         <div className="flex items-center gap-3">
-//           {offerSlidesDirty && (
-//             <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg">
-//               Unsaved changes
-//             </span>
-//           )}
-//           <label className="inline-flex items-center gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2.5 px-5 rounded-xl shadow-md">
-//             <Upload className="w-4 h-4" /> Add Slides
-//             <input
-//               type="file"
-//               accept="image/*"
-//               multiple
-//               className="hidden"
-//               disabled={savingOfferSlides}
-//               onChange={(e) => {
-//                 const files = Array.from(e.target.files || []);
-//                 e.target.value = "";
-//                 handleAddOfferSlides(files, 5000);
-//               }}
-//             />
-//           </label>
-//           <button
-//             type="button"
-//             onClick={handleSaveOfferSlides}
-//             disabled={!offerSlidesDirty || savingOfferSlides}
-//             className="inline-flex items-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 px-6 rounded-xl shadow-md disabled:cursor-not-allowed"
-//           >
-//             {savingOfferSlides ? (
-//               <><Loader className="w-4 h-4 animate-spin" /> Saving...</>
-//             ) : (
-//               <><CheckCircle className="w-4 h-4" /> Save Slides</>
-//             )}
-//           </button>
-//         </div>
-//       </div>
-
-//       {draftOfferSlides.length === 0 ? (
-//         <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-10 text-center text-gray-600">
-//           No offer slides yet. Add some, then click Save Slides.
-//         </div>
-//       ) : (
-//         <div className="space-y-4">
-//           {draftOfferSlides.map((slide, index) => (
-//             <div
-//               key={slide.publicId || index}
-//               className="flex flex-wrap md:flex-nowrap items-center gap-4 rounded-xl border-2 border-gray-200 p-4"
-//             >
-//               <span className="w-8 h-8 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center">
-//                 {index + 1}
-//               </span>
-//               <div className="w-40 h-24 rounded-lg border bg-gray-50 flex items-center justify-center overflow-hidden">
-//                 {/* eslint-disable-next-line @next/next/no-img-element */}
-//                 <img src={slide.url} alt={`Offer ${index + 1}`} className="max-h-full max-w-full object-contain" />
+//             <div className="p-6 sm:p-10 min-w-0">
+//               <div className="mb-8">
+//                 <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+//                   Offer Banner
+//                 </h2>
+//                 <p className="text-gray-600 mt-2">
+//                   Manage banner slides (each with its own display time and
+//                   countdown) and the global master switches.
+//                 </p>
 //               </div>
-//               {slide.isNew && (
-//                 <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded">NEW</span>
-//               )}
-//               <div className="flex items-center gap-2">
-//                 <label className="text-xs font-bold text-gray-600">Show for</label>
-//                 <input
-//                   type="number"
-//                   min={1}
-//                   value={Math.round((slide.durationMs || 5000) / 1000)}
-//                   onChange={(e) => handleOfferDurationChange(slide.publicId, e.target.value)}
-//                   className="w-20 px-2 py-1.5 border-2 border-gray-300 rounded-lg text-sm"
-//                 />
-//                 <span className="text-xs text-gray-500">sec</span>
-//               </div>
-//               <div className="flex-1" />
-//               <div className="flex items-center gap-2">
-//                 <button type="button" onClick={() => handleMoveOfferSlide(index, -1)} disabled={savingOfferSlides || index === 0} className="p-2 border rounded-lg disabled:opacity-40"><ArrowUp className="w-4 h-4" /></button>
-//                 <button type="button" onClick={() => handleMoveOfferSlide(index, 1)} disabled={savingOfferSlides || index === draftOfferSlides.length - 1} className="p-2 border rounded-lg disabled:opacity-40"><ArrowDown className="w-4 h-4" /></button>
-//                 <button type="button" onClick={() => handleDeleteOfferSlide(slide.publicId)} disabled={savingOfferSlides} className="p-2 border border-rose-200 text-rose-600 rounded-lg disabled:opacity-40"><Trash2 className="w-4 h-4" /></button>
+
+//               {/* Master toggles */}
+//               <form
+//                 onSubmit={handleSaveOfferBannerSettings}
+//                 className="space-y-6"
+//               >
+//                 <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+//                   <label className="flex items-center gap-3 cursor-pointer">
+//                     <input
+//                       type="checkbox"
+//                       checked={offerBannerForm.enabled}
+//                       onChange={(e) => {
+//                         setOfferBannerDirty(true);
+//                         setOfferBannerForm((p) => ({
+//                           ...p,
+//                           enabled: e.target.checked,
+//                         }));
+//                       }}
+//                       className="w-5 h-5 accent-teal-600"
+//                     />
+//                     <span className="text-sm font-bold text-gray-800">
+//                       Show banner on site
+//                     </span>
+//                   </label>
+
+//                   <label className="flex items-center gap-3 cursor-pointer">
+//                     <input
+//                       type="checkbox"
+//                       checked={offerBannerForm.countdownEnabled}
+//                       onChange={(e) => {
+//                         setOfferBannerDirty(true);
+//                         setOfferBannerForm((p) => ({
+//                           ...p,
+//                           countdownEnabled: e.target.checked,
+//                         }));
+//                       }}
+//                       className="w-5 h-5 accent-teal-600"
+//                     />
+//                     <span className="text-sm font-bold text-gray-800">
+//                       Show countdown timer
+//                     </span>
+//                   </label>
+//                 </div>
+
+//                 <div>
+//                   <label className="block text-sm font-bold text-gray-800 mb-3">
+//                     Countdown Target Date (global fallback)
+//                   </label>
+//                   <input
+//                     type="date"
+//                     value={offerBannerForm.countdownTargetDate}
+//                     onChange={(e) => {
+//                       setOfferBannerDirty(true);
+//                       setOfferBannerForm((p) => ({
+//                         ...p,
+//                         countdownTargetDate: e.target.value,
+//                       }));
+//                     }}
+//                     className="w-full md:w-72 px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500"
+//                   />
+//                   <p className="text-xs text-gray-500 mt-2 font-medium">
+//                     Used when a slide has no per-slide countdown date.
+//                   </p>
+//                 </div>
+
+//                 <div className="flex flex-wrap items-center gap-3">
+//                   {offerBannerDirty && (
+//                     <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
+//                       Unsaved changes
+//                     </span>
+//                   )}
+//                   <button
+//                     type="submit"
+//                     disabled={savingOfferBanner}
+//                     className="bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-8 rounded-xl shadow-lg whitespace-nowrap"
+//                   >
+//                     {savingOfferBanner ? "Saving..." : "Save Banner Settings"}
+//                   </button>
+//                 </div>
+//               </form>
+
+//               {/* Slides manager */}
+//               <div className="mt-12">
+//                 <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+//                   <h3 className="text-xl font-bold text-gray-800">
+//                     Banner Slides
+//                   </h3>
+//                   <div className="flex flex-wrap items-center gap-3">
+//                     {offerSlidesDirty && (
+//                       <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
+//                         Unsaved changes
+//                       </span>
+//                     )}
+//                     <label className="inline-flex items-center gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2.5 px-5 rounded-xl shadow-md whitespace-nowrap">
+//                       <Upload className="w-4 h-4" /> Add Slides
+//                       <input
+//                         type="file"
+//                         accept="image/*"
+//                         multiple
+//                         className="hidden"
+//                         disabled={savingOfferSlides}
+//                         onChange={(e) => {
+//                           const files = Array.from(e.target.files || []);
+//                           e.target.value = "";
+//                           handleAddOfferSlides(files, 5000);
+//                         }}
+//                       />
+//                     </label>
+//                     <button
+//                       type="button"
+//                       onClick={handleSaveOfferSlides}
+//                       disabled={!offerSlidesDirty || savingOfferSlides}
+//                       className="inline-flex items-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 px-6 rounded-xl shadow-md disabled:cursor-not-allowed whitespace-nowrap"
+//                     >
+//                       {savingOfferSlides ? (
+//                         <>
+//                           <Loader className="w-4 h-4 animate-spin" /> Saving...
+//                         </>
+//                       ) : (
+//                         <>
+//                           <CheckCircle className="w-4 h-4" /> Save Slides
+//                         </>
+//                       )}
+//                     </button>
+//                   </div>
+//                 </div>
+
+//                 {draftOfferSlides.length === 0 ? (
+//                   <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-10 text-center text-gray-600">
+//                     No offer slides yet. Add some, then click Save Slides.
+//                   </div>
+//                 ) : (
+//                   <div className="space-y-4">
+//                     {draftOfferSlides.map((slide, index) => (
+//                       <div
+//                         key={slide.publicId || index}
+//                         className="flex flex-wrap md:flex-nowrap items-center gap-4 rounded-xl border-2 border-gray-200 p-4 min-w-0"
+//                       >
+//                         <span className="w-8 h-8 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center flex-shrink-0">
+//                           {index + 1}
+//                         </span>
+//                         <div className="w-24 sm:w-40 h-16 sm:h-24 rounded-lg border bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+//                           {/* eslint-disable-next-line @next/next/no-img-element */}
+//                           <img
+//                             src={slide.url}
+//                             alt={`Offer ${index + 1}`}
+//                             className="max-h-full max-w-full object-contain"
+//                           />
+//                         </div>
+//                         {slide.isNew && (
+//                           <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded flex-shrink-0">
+//                             NEW
+//                           </span>
+//                         )}
+
+//                         {/* Duration */}
+//                         <div className="flex items-center gap-2 flex-shrink-0">
+//                           <label className="text-xs font-bold text-gray-600">
+//                             Show for
+//                           </label>
+//                           <input
+//                             type="number"
+//                             min={1}
+//                             value={Math.round(
+//                               (slide.durationMs || 5000) / 1000,
+//                             )}
+//                             onChange={(e) =>
+//                               handleOfferDurationChange(
+//                                 slide.publicId,
+//                                 e.target.value,
+//                               )
+//                             }
+//                             className="w-20 px-2 py-1.5 border-2 border-gray-300 rounded-lg text-sm"
+//                           />
+//                           <span className="text-xs text-gray-500">sec</span>
+//                         </div>
+
+//                         {/* Per-slide countdown */}
+//                         <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
+//                           <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-gray-600">
+//                             <input
+//                               type="checkbox"
+//                               checked={slide.countdownEnabled !== false}
+//                               onChange={(e) =>
+//                                 handleOfferSlideCountdownEnabledChange(
+//                                   slide.publicId,
+//                                   e.target.checked,
+//                                 )
+//                               }
+//                               className="w-4 h-4 accent-teal-600"
+//                             />
+//                             Countdown
+//                           </label>
+//                           <input
+//                             type="date"
+//                             min={todayIso}
+//                             value={slide.countdownTargetDate || ""}
+//                             onChange={(e) =>
+//                               handleOfferCountdownChange(
+//                                 slide.publicId,
+//                                 e.target.value,
+//                               )
+//                             }
+//                             disabled={slide.countdownEnabled === false}
+//                             className="px-2 py-1.5 border-2 border-gray-300 rounded-lg text-sm disabled:bg-gray-100 disabled:text-gray-400"
+//                           />
+//                         </div>
+
+//                         <div className="flex-1 min-w-0" />
+//                         <div className="flex items-center gap-2 flex-shrink-0">
+//                           <button
+//                             type="button"
+//                             onClick={() => handleMoveOfferSlide(index, -1)}
+//                             disabled={savingOfferSlides || index === 0}
+//                             className="p-2 border rounded-lg disabled:opacity-40"
+//                             aria-label="Move up"
+//                           >
+//                             <ArrowUp className="w-4 h-4" />
+//                           </button>
+//                           <button
+//                             type="button"
+//                             onClick={() => handleMoveOfferSlide(index, 1)}
+//                             disabled={
+//                               savingOfferSlides ||
+//                               index === draftOfferSlides.length - 1
+//                             }
+//                             className="p-2 border rounded-lg disabled:opacity-40"
+//                             aria-label="Move down"
+//                           >
+//                             <ArrowDown className="w-4 h-4" />
+//                           </button>
+//                           <button
+//                             type="button"
+//                             onClick={() =>
+//                               handleDeleteOfferSlide(slide.publicId)
+//                             }
+//                             disabled={savingOfferSlides}
+//                             className="p-2 border border-rose-200 text-rose-600 rounded-lg disabled:opacity-40"
+//                             aria-label="Delete slide"
+//                           >
+//                             <Trash2 className="w-4 h-4" />
+//                           </button>
+//                         </div>
+//                       </div>
+//                     ))}
+//                   </div>
+//                 )}
 //               </div>
 //             </div>
-//           ))}
-//         </div>
-//       )}
-//     </div>
-//   </div>
-// )}
+//           )}
 //         </div>
 
 //         {/* Account Information Card */}
-//         <div className="mt-10 bg-white rounded-xl shadow-xl border border-gray-100 p-10">
-//           <h2 className="text-3xl font-bold text-gray-800 mb-8">
+//         <div className="mt-10 bg-white rounded-xl shadow-xl border border-gray-100 p-6 sm:p-10 min-w-0">
+//           <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-8 break-words">
 //             Account Information
 //           </h2>
 //           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-//             <div className="bg-gradient-to-br from-teal-50 via-teal-100 to-cyan-50 p-8 rounded-xl border-2 border-teal-300 shadow-lg hover:shadow-xl transition-all">
+//             <div className="bg-gradient-to-br from-teal-50 via-teal-100 to-cyan-50 p-8 rounded-xl border-2 border-teal-300 shadow-lg hover:shadow-xl transition-all min-w-0">
 //               <p className="text-sm text-teal-700 font-bold uppercase tracking-wider mb-2">
 //                 Account Type
 //               </p>
-//               <p className="text-3xl font-bold text-teal-700 capitalize">
+//               <p className="text-2xl sm:text-3xl font-bold text-teal-700 capitalize break-words">
 //                 {isAdminEditingCustomer
 //                   ? "Customer (Admin Edit)"
 //                   : normalizeRole(profileView?.role) || "Customer"}
 //               </p>
 //             </div>
 
-//             <div className="bg-gradient-to-br from-blue-50 via-blue-100 to-indigo-50 p-8 rounded-xl border-2 border-blue-300 shadow-lg hover:shadow-xl transition-all">
+//             <div className="bg-gradient-to-br from-blue-50 via-blue-100 to-indigo-50 p-8 rounded-xl border-2 border-blue-300 shadow-lg hover:shadow-xl transition-all min-w-0">
 //               <p className="text-sm text-blue-700 font-bold uppercase tracking-wider mb-2">
 //                 Sign-in Method
 //               </p>
-//               <p className="text-3xl font-bold text-blue-700 capitalize">
+//               <p className="text-2xl sm:text-3xl font-bold text-blue-700 capitalize break-words">
 //                 {profileView?.provider === "google" ? "Google" : "Email"}
 //               </p>
 //             </div>
 
-//             <div className="bg-gradient-to-br from-purple-50 via-purple-100 to-pink-50 p-8 rounded-xl border-2 border-purple-300 shadow-lg hover:shadow-xl transition-all">
+//             <div className="bg-gradient-to-br from-purple-50 via-purple-100 to-pink-50 p-8 rounded-xl border-2 border-purple-300 shadow-lg hover:shadow-xl transition-all min-w-0">
 //               <p className="text-sm text-purple-700 font-bold uppercase tracking-wider mb-2">
 //                 Account Created
 //               </p>
-//               <p className="text-3xl font-bold text-purple-700">
+//               <p className="text-2xl sm:text-3xl font-bold text-purple-700 break-words">
 //                 {profileView?.createdAt
 //                   ? new Date(profileView.createdAt).toLocaleDateString()
 //                   : "N/A"}
 //               </p>
 //             </div>
 
-//             <div className="bg-gradient-to-br from-orange-50 via-orange-100 to-red-50 p-8 rounded-xl border-2 border-orange-300 shadow-lg hover:shadow-xl transition-all">
+//             <div className="bg-gradient-to-br from-orange-50 via-orange-100 to-red-50 p-8 rounded-xl border-2 border-orange-300 shadow-lg hover:shadow-xl transition-all min-w-0">
 //               <p className="text-sm text-orange-700 font-bold uppercase tracking-wider mb-2">
 //                 Last Updated
 //               </p>
-//               <p className="text-3xl font-bold text-orange-700">
+//               <p className="text-2xl sm:text-3xl font-bold text-orange-700 break-words">
 //                 {profileView?.updatedAt
 //                   ? new Date(profileView.updatedAt).toLocaleDateString()
 //                   : "N/A"}
@@ -2037,6 +2255,8 @@
 //     </DashboardLayout>
 //   );
 // }
+
+
 
 
 "use client";
@@ -3036,25 +3256,25 @@ export default function DashboardSettingsPage() {
     <DashboardLayout>
       <div className="max-w-5xl mx-auto min-w-0">
         {/* Toast Notifications */}
-        <div className="fixed top-6 right-6 z-[100] space-y-3 w-[92vw] max-w-sm">
+        <div className="fixed top-4 right-3 sm:top-6 sm:right-6 z-[100] space-y-2 sm:space-y-3 w-[92vw] max-w-sm">
           {toasts.map((toast) => {
             const isSuccess = toast.type === "success";
             return (
               <div
                 key={toast.id}
-                className={`rounded-xl border shadow-xl p-4 flex items-start gap-3 backdrop-blur-sm ${
+                className={`rounded-xl border shadow-xl p-3 sm:p-4 flex items-start gap-2 sm:gap-3 backdrop-blur-sm ${
                   isSuccess
                     ? "bg-gradient-to-r from-emerald-50 to-green-50 border-emerald-300"
                     : "bg-gradient-to-r from-rose-50 to-red-50 border-rose-300"
                 }`}
               >
                 {isSuccess ? (
-                  <CheckCircle className="w-5 h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
+                  <CheckCircle className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 flex-shrink-0 mt-0.5" />
                 ) : (
-                  <AlertCircle className="w-5 h-5 text-rose-600 flex-shrink-0 mt-0.5" />
+                  <AlertCircle className="w-4 h-4 sm:w-5 sm:h-5 text-rose-600 flex-shrink-0 mt-0.5" />
                 )}
                 <p
-                  className={`text-sm font-semibold leading-6 flex-1 ${
+                  className={`text-xs sm:text-sm font-semibold leading-5 sm:leading-6 flex-1 ${
                     isSuccess ? "text-emerald-800" : "text-rose-800"
                   }`}
                 >
@@ -3070,7 +3290,7 @@ export default function DashboardSettingsPage() {
                   }`}
                   aria-label="Close notification"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                 </button>
               </div>
             );
@@ -3078,11 +3298,11 @@ export default function DashboardSettingsPage() {
         </div>
 
         {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent break-words">
+        <div className="mb-5 sm:mb-8">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold bg-gradient-to-r from-teal-600 to-cyan-600 bg-clip-text text-transparent break-words">
             {isAdminEditingCustomer ? "Edit Customer" : "Settings & Profile"}
           </h1>
-          <p className="text-gray-600 mt-2">
+          <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
             {isAdminEditingCustomer
               ? "Update selected customer information"
               : "Manage your profile and security settings"}
@@ -3091,13 +3311,13 @@ export default function DashboardSettingsPage() {
 
         {/* Google Login Alert */}
         {isGoogleLogin && !hasAllGoogleFields && (
-          <div className="mb-6 bg-gradient-to-r from-blue-50 to-cyan-50 border-l-4 border-blue-500 p-5 rounded-xl flex gap-3 shadow-sm">
-            <AlertCircle className="w-6 h-6 text-blue-500 flex-shrink-0 mt-0.5" />
+          <div className="mb-4 sm:mb-6 bg-gradient-to-r from-blue-50 to-cyan-50 border-l-4 border-blue-500 p-3.5 sm:p-5 rounded-xl flex gap-2 sm:gap-3 shadow-sm">
+            <AlertCircle className="w-5 h-5 sm:w-6 sm:h-6 text-blue-500 flex-shrink-0 mt-0.5" />
             <div>
-              <h3 className="font-bold text-blue-800 text-lg">
+              <h3 className="font-bold text-blue-800 text-base sm:text-lg">
                 Complete Your Profile
               </h3>
-              <p className="text-sm text-blue-700 mt-1">
+              <p className="text-xs sm:text-sm text-blue-700 mt-1">
                 You signed in with Google. Please provide your WhatsApp number,
                 business type, and country to complete your profile.
               </p>
@@ -3106,9 +3326,9 @@ export default function DashboardSettingsPage() {
         )}
 
         {/* Tabs — horizontally scrollable so they never wrap/overflow */}
-        <div className="mb-8 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
+        <div className="mb-5 sm:mb-8 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden">
           <div
-            className="flex flex-nowrap gap-2 p-1.5 overflow-x-auto scroll-smooth
+            className="flex flex-nowrap gap-1.5 sm:gap-2 p-1 sm:p-1.5 overflow-x-auto scroll-smooth
                        [scrollbar-width:none] [-ms-overflow-style:none]
                        [&::-webkit-scrollbar]:hidden"
           >
@@ -3118,13 +3338,13 @@ export default function DashboardSettingsPage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex-shrink-0 flex items-center gap-2 px-4 sm:px-6 py-3 rounded-lg font-semibold whitespace-nowrap transition-all duration-300 ${
+                  className={`flex-shrink-0 flex items-center gap-1.5 sm:gap-2 px-3 sm:px-6 py-2.5 sm:py-3 rounded-lg text-xs sm:text-base font-semibold whitespace-nowrap transition-all duration-300 ${
                     activeTab === tab.id
                       ? "bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-lg scale-105"
                       : "text-gray-700 hover:bg-gray-100 hover:text-teal-600"
                   }`}
                 >
-                  <Icon className="w-5 h-5 flex-shrink-0" />
+                  <Icon className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" />
                   {tab.label}
                 </button>
               );
@@ -3136,19 +3356,19 @@ export default function DashboardSettingsPage() {
         <div className="bg-white rounded-xl shadow-xl border border-gray-100 overflow-hidden min-w-0">
           {/* Profile Tab */}
           {activeTab === "profile" && (
-            <div className="p-6 sm:p-10 min-w-0">
-              <div className="mb-8">
-                <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+            <div className="p-4 sm:p-10 min-w-0">
+              <div className="mb-5 sm:mb-8">
+                <h2 className="text-xl sm:text-3xl font-bold text-gray-800 break-words">
                   Personal Information
                 </h2>
-                <p className="text-gray-600 mt-2">
+                <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
                   Update your personal details
                 </p>
               </div>
-              <form onSubmit={handleSubmitProfile} className="space-y-7">
+              <form onSubmit={handleSubmitProfile} className="space-y-5 sm:space-y-7">
                 {/* Full Name */}
                 <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-3">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                     Full Name <span className="text-red-500">*</span>
                   </label>
                   <input
@@ -3156,7 +3376,7 @@ export default function DashboardSettingsPage() {
                     name="fullName"
                     value={formData.fullName}
                     onChange={handleChange}
-                    className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                    className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                     placeholder="Enter your full name"
                     required
                   />
@@ -3164,23 +3384,23 @@ export default function DashboardSettingsPage() {
 
                 {/* Email (Read-only) */}
                 <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-3">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                     Email
                   </label>
                   <input
                     type="email"
                     value={profileView?.email || ""}
                     readOnly
-                    className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl bg-gray-100 text-gray-600 cursor-not-allowed font-medium"
+                    className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl bg-gray-100 text-sm sm:text-base text-gray-600 cursor-not-allowed font-medium"
                   />
-                  <p className="text-xs text-gray-500 mt-2 font-medium">
+                  <p className="text-[11px] sm:text-xs text-gray-500 mt-1.5 sm:mt-2 font-medium">
                     Email cannot be changed
                   </p>
                 </div>
 
                 {/* Company Name */}
                 <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-3">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                     Company Name
                   </label>
                   <input
@@ -3188,15 +3408,15 @@ export default function DashboardSettingsPage() {
                     name="companyName"
                     value={formData.companyName}
                     onChange={handleChange}
-                    className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                    className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                     placeholder="Enter your company name"
                   />
                 </div>
 
                 {/* Grid: WhatsApp and Business Type */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
                   <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                       WhatsApp Number
                       {isGoogleLogin && !formData.whatsappNumber && (
                         <span className="text-red-500">*</span>
@@ -3207,14 +3427,14 @@ export default function DashboardSettingsPage() {
                       name="whatsappNumber"
                       value={formData.whatsappNumber}
                       onChange={handleChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="+1234567890"
                       required={isGoogleLogin && !formData.whatsappNumber}
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                       Business Type
                       {isGoogleLogin && !formData.businessType && (
                         <span className="text-red-500">*</span>
@@ -3224,7 +3444,7 @@ export default function DashboardSettingsPage() {
                       name="businessType"
                       value={formData.businessType}
                       onChange={handleChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium cursor-pointer"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium cursor-pointer"
                       required={isGoogleLogin && !formData.businessType}
                     >
                       <option value="">Select business type</option>
@@ -3239,8 +3459,8 @@ export default function DashboardSettingsPage() {
                     </select>
                   </div>
                   {formData.businessType === "Other" && (
-                    <div className="mt-4">
-                      <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <div className="mt-2 sm:mt-4">
+                      <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                         Other Business Type
                         {isGoogleLogin && !formData.customBusinessType && (
                           <span className="text-red-500">*</span>
@@ -3251,7 +3471,7 @@ export default function DashboardSettingsPage() {
                         name="customBusinessType"
                         value={formData.customBusinessType}
                         onChange={handleChange}
-                        className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                        className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                         placeholder="Enter your business type"
                         required={isGoogleLogin && !formData.customBusinessType}
                       />
@@ -3261,7 +3481,7 @@ export default function DashboardSettingsPage() {
 
                 {/* Country */}
                 <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-3">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                     Country
                     {isGoogleLogin && !formData.country && (
                       <span className="text-red-500">*</span>
@@ -3272,7 +3492,7 @@ export default function DashboardSettingsPage() {
                     name="country"
                     value={formData.country}
                     onChange={handleChange}
-                    className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                    className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                     placeholder="Enter your country"
                     required={isGoogleLogin && !formData.country}
                   />
@@ -3282,11 +3502,11 @@ export default function DashboardSettingsPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-6 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 sm:py-3.5 px-4 sm:px-6 text-sm sm:text-base rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-6 sm:mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
                   {loading ? (
                     <>
-                      <Loader className="w-5 h-5 animate-spin" />
+                      <Loader className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                       Saving...
                     </>
                   ) : (
@@ -3299,18 +3519,18 @@ export default function DashboardSettingsPage() {
 
           {/* Address Tab */}
           {activeTab === "address" && (
-            <div className="p-6 sm:p-10 min-w-0">
-              <div className="mb-8">
-                <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+            <div className="p-4 sm:p-10 min-w-0">
+              <div className="mb-5 sm:mb-8">
+                <h2 className="text-xl sm:text-3xl font-bold text-gray-800 break-words">
                   Delivery Address
                 </h2>
-                <p className="text-gray-600 mt-2">
+                <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
                   Add or update your delivery address
                 </p>
               </div>
-              <form onSubmit={handleSubmitProfile} className="space-y-7">
+              <form onSubmit={handleSubmitProfile} className="space-y-5 sm:space-y-7">
                 <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-3">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                     Street Address
                   </label>
                   <input
@@ -3318,14 +3538,14 @@ export default function DashboardSettingsPage() {
                     name="street"
                     value={formData.address.street}
                     onChange={handleAddressChange}
-                    className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                    className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                     placeholder="123 Main Street"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
                   <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                       City
                     </label>
                     <input
@@ -3333,13 +3553,13 @@ export default function DashboardSettingsPage() {
                       name="city"
                       value={formData.address.city}
                       onChange={handleAddressChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="New York"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                       State/Province
                     </label>
                     <input
@@ -3347,15 +3567,15 @@ export default function DashboardSettingsPage() {
                       name="state"
                       value={formData.address.state}
                       onChange={handleAddressChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="NY"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
                   <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                       Postal Code
                     </label>
                     <input
@@ -3363,13 +3583,13 @@ export default function DashboardSettingsPage() {
                       name="postalCode"
                       value={formData.address.postalCode}
                       onChange={handleAddressChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="10001"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                       Country
                     </label>
                     <input
@@ -3377,7 +3597,7 @@ export default function DashboardSettingsPage() {
                       name="country"
                       value={formData.address.country}
                       onChange={handleAddressChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="United States"
                     />
                   </div>
@@ -3388,11 +3608,11 @@ export default function DashboardSettingsPage() {
                   formData.address.state ||
                   formData.address.postalCode ||
                   formData.address.country) && (
-                  <div className="bg-gradient-to-br from-teal-50 to-cyan-50 p-6 rounded-xl border-2 border-teal-200 mt-8">
-                    <p className="text-sm font-bold text-teal-800 mb-3 flex items-center gap-2">
-                      <MapPin className="w-5 h-5" /> Address Preview:
+                  <div className="bg-gradient-to-br from-teal-50 to-cyan-50 p-4 sm:p-6 rounded-xl border-2 border-teal-200 mt-6 sm:mt-8">
+                    <p className="text-xs sm:text-sm font-bold text-teal-800 mb-2 sm:mb-3 flex items-center gap-2">
+                      <MapPin className="w-4 h-4 sm:w-5 sm:h-5" /> Address Preview:
                     </p>
-                    <div className="text-gray-700 font-medium leading-relaxed text-lg break-words">
+                    <div className="text-sm sm:text-lg text-gray-700 font-medium leading-relaxed break-words">
                       {formData.address.street && (
                         <div>{formData.address.street}</div>
                       )}
@@ -3419,11 +3639,11 @@ export default function DashboardSettingsPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-6 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 sm:py-3.5 px-4 sm:px-6 text-sm sm:text-base rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-6 sm:mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
                   {loading ? (
                     <>
-                      <Loader className="w-5 h-5 animate-spin" />
+                      <Loader className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                       Saving...
                     </>
                   ) : (
@@ -3438,20 +3658,20 @@ export default function DashboardSettingsPage() {
           {activeTab === "password" &&
             !isAdminEditingCustomer &&
             isGoogleLogin === false && (
-              <div className="p-6 sm:p-10 min-w-0">
-                <div className="mb-8">
-                  <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+              <div className="p-4 sm:p-10 min-w-0">
+                <div className="mb-5 sm:mb-8">
+                  <h2 className="text-xl sm:text-3xl font-bold text-gray-800 break-words">
                     Change Password
                   </h2>
-                  <p className="text-gray-600 mt-2">
+                  <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
                     Keep your account secure by using a strong password
                   </p>
                 </div>
 
-                <form onSubmit={handleSubmitPassword} className="space-y-7">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+                <form onSubmit={handleSubmitPassword} className="space-y-5 sm:space-y-7">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
                     <div>
-                      <label className="block text-sm font-bold text-gray-800 mb-3">
+                      <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                         Current Password <span className="text-red-500">*</span>
                       </label>
                       <div className="relative">
@@ -3460,7 +3680,7 @@ export default function DashboardSettingsPage() {
                           name="currentPassword"
                           value={passwordData.currentPassword}
                           onChange={handlePasswordChange}
-                          className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400 pr-12"
+                          className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 pr-10 sm:pr-12 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                           placeholder="Enter current password"
                           required
                         />
@@ -3469,19 +3689,19 @@ export default function DashboardSettingsPage() {
                           onClick={() =>
                             setShowCurrentPassword(!showCurrentPassword)
                           }
-                          className="absolute right-4 top-3.5 text-gray-500 hover:text-teal-600 transition-colors"
+                          className="absolute right-3 sm:right-4 top-2.5 sm:top-3.5 text-gray-500 hover:text-teal-600 transition-colors"
                         >
                           {showCurrentPassword ? (
-                            <EyeOff className="w-5 h-5" />
+                            <EyeOff className="w-4 h-4 sm:w-5 sm:h-5" />
                           ) : (
-                            <Eye className="w-5 h-5" />
+                            <Eye className="w-4 h-4 sm:w-5 sm:h-5" />
                           )}
                         </button>
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-sm font-bold text-gray-800 mb-3">
+                      <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                         New Password <span className="text-red-500">*</span>
                       </label>
                       <div className="relative">
@@ -3490,30 +3710,30 @@ export default function DashboardSettingsPage() {
                           name="newPassword"
                           value={passwordData.newPassword}
                           onChange={handlePasswordChange}
-                          className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400 pr-12"
+                          className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 pr-10 sm:pr-12 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                           placeholder="Enter new password"
                           required
                         />
                         <button
                           type="button"
                           onClick={() => setShowNewPassword(!showNewPassword)}
-                          className="absolute right-4 top-3.5 text-gray-500 hover:text-teal-600 transition-colors"
+                          className="absolute right-3 sm:right-4 top-2.5 sm:top-3.5 text-gray-500 hover:text-teal-600 transition-colors"
                         >
                           {showNewPassword ? (
-                            <EyeOff className="w-5 h-5" />
+                            <EyeOff className="w-4 h-4 sm:w-5 sm:h-5" />
                           ) : (
-                            <Eye className="w-5 h-5" />
+                            <Eye className="w-4 h-4 sm:w-5 sm:h-5" />
                           )}
                         </button>
                       </div>
-                      <p className="text-xs text-gray-600 mt-2 font-medium">
+                      <p className="text-[11px] sm:text-xs text-gray-600 mt-1.5 sm:mt-2 font-medium">
                         At least 6 characters
                       </p>
                     </div>
                   </div>
 
                   <div className="md:col-span-1">
-                    <label className="block text-sm font-bold text-gray-800 mb-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                       Confirm Password <span className="text-red-500">*</span>
                     </label>
                     <div className="relative max-w-md">
@@ -3522,7 +3742,7 @@ export default function DashboardSettingsPage() {
                         name="confirmPassword"
                         value={passwordData.confirmPassword}
                         onChange={handlePasswordChange}
-                        className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400 pr-12"
+                        className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 pr-10 sm:pr-12 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                         placeholder="Confirm new password"
                         required
                       />
@@ -3531,22 +3751,22 @@ export default function DashboardSettingsPage() {
                         onClick={() =>
                           setShowConfirmPassword(!showConfirmPassword)
                         }
-                        className="absolute right-4 top-3.5 text-gray-500 hover:text-teal-600 transition-colors"
+                        className="absolute right-3 sm:right-4 top-2.5 sm:top-3.5 text-gray-500 hover:text-teal-600 transition-colors"
                       >
                         {showConfirmPassword ? (
-                          <EyeOff className="w-5 h-5" />
+                          <EyeOff className="w-4 h-4 sm:w-5 sm:h-5" />
                         ) : (
-                          <Eye className="w-5 h-5" />
+                          <Eye className="w-4 h-4 sm:w-5 sm:h-5" />
                         )}
                       </button>
                     </div>
                   </div>
 
-                  <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-5 rounded-xl border-2 border-blue-200 mt-8">
-                    <p className="text-sm font-bold text-blue-900 mb-3">
+                  <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-4 sm:p-5 rounded-xl border-2 border-blue-200 mt-6 sm:mt-8">
+                    <p className="text-xs sm:text-sm font-bold text-blue-900 mb-2 sm:mb-3">
                       Password Requirements:
                     </p>
-                    <ul className="text-sm text-blue-800 space-y-2 font-medium">
+                    <ul className="text-xs sm:text-sm text-blue-800 space-y-1.5 sm:space-y-2 font-medium">
                       <li className="flex items-center gap-2">
                         ✓ At least 6 characters long
                       </li>
@@ -3562,11 +3782,11 @@ export default function DashboardSettingsPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full md:w-auto bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-8 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
+                    className="w-full md:w-auto bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 sm:py-3.5 px-6 sm:px-8 text-sm sm:text-base rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-6 sm:mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
                   >
                     {loading ? (
                       <>
-                        <Loader className="w-5 h-5 animate-spin" />
+                        <Loader className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                         Updating Password...
                       </>
                     ) : (
@@ -3579,21 +3799,21 @@ export default function DashboardSettingsPage() {
 
           {/* Branding Tab - Admin Only */}
           {activeTab === "branding" && role === "admin" && (
-            <div className="p-6 sm:p-10 min-w-0">
-              <div className="mb-8">
-                <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+            <div className="p-4 sm:p-10 min-w-0">
+              <div className="mb-5 sm:mb-8">
+                <h2 className="text-xl sm:text-3xl font-bold text-gray-800 break-words">
                   Site Branding
                 </h2>
-                <p className="text-gray-600 mt-2">
+                <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
                   Control the site name, logo, and favicon. Changes apply across
                   the entire website and dashboard.
                 </p>
               </div>
 
-              <form onSubmit={handleSubmitBranding} className="space-y-7">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-                  <div className="space-y-3">
-                    <label className="block text-sm font-bold text-gray-800">
+              <form onSubmit={handleSubmitBranding} className="space-y-5 sm:space-y-7">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
+                  <div className="space-y-2 sm:space-y-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800">
                       Site Name
                     </label>
                     <input
@@ -3601,13 +3821,13 @@ export default function DashboardSettingsPage() {
                       name="siteName"
                       value={siteFormData.branding.siteName}
                       onChange={handleBrandingTextChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="Asian Import Export Co LTD"
                     />
                   </div>
 
-                  <div className="space-y-3">
-                    <label className="block text-sm font-bold text-gray-800">
+                  <div className="space-y-2 sm:space-y-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800">
                       Tagline
                     </label>
                     <input
@@ -3615,7 +3835,7 @@ export default function DashboardSettingsPage() {
                       name="tagline"
                       value={siteFormData.branding.tagline}
                       onChange={handleBrandingTextChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="Global Trade Solutions"
                     />
                   </div>
@@ -3624,11 +3844,11 @@ export default function DashboardSettingsPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full md:w-auto bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-8 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="w-full md:w-auto bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 sm:py-3.5 px-6 sm:px-8 text-sm sm:text-base rounded-xl transition-all duration-300 flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
                   {loading ? (
                     <>
-                      <Loader className="w-5 h-5 animate-spin" />
+                      <Loader className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                       Saving...
                     </>
                   ) : (
@@ -3637,14 +3857,14 @@ export default function DashboardSettingsPage() {
                 </button>
               </form>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-7 mt-10">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7 mt-6 sm:mt-10">
                 {/* Logo */}
-                <div className="rounded-xl border-2 border-gray-200 p-6 min-w-0">
-                  <label className="block text-sm font-bold text-gray-800 mb-4">
+                <div className="rounded-xl border-2 border-gray-200 p-4 sm:p-6 min-w-0">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-3 sm:mb-4">
                     Logo
                   </label>
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="w-28 h-20 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                  <div className="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-4">
+                    <div className="w-24 h-16 sm:w-28 sm:h-20 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
                       {siteFormData.branding.logo.url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -3653,22 +3873,22 @@ export default function DashboardSettingsPage() {
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
-                        <ImageIcon className="w-8 h-8 text-gray-300" />
+                        <ImageIcon className="w-7 h-7 sm:w-8 sm:h-8 text-gray-300" />
                       )}
                     </div>
-                    <p className="text-xs text-gray-500 font-medium break-words">
+                    <p className="text-[11px] sm:text-xs text-gray-500 font-medium break-words">
                       Recommended: transparent PNG/SVG, around 150×48px.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 cursor-pointer bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-300 shadow-md">
+                  <label className="inline-flex items-center gap-2 cursor-pointer bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white font-bold py-2 sm:py-2.5 px-4 sm:px-5 text-xs sm:text-sm rounded-xl transition-all duration-300 shadow-md">
                     {logoUploading ? (
                       <>
-                        <Loader className="w-4 h-4 animate-spin" />
+                        <Loader className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
                         Uploading...
                       </>
                     ) : (
                       <>
-                        <Upload className="w-4 h-4" />
+                        <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         Upload Logo
                       </>
                     )}
@@ -3687,12 +3907,12 @@ export default function DashboardSettingsPage() {
                 </div>
 
                 {/* Favicon */}
-                <div className="rounded-xl border-2 border-gray-200 p-6 min-w-0">
-                  <label className="block text-sm font-bold text-gray-800 mb-4">
+                <div className="rounded-xl border-2 border-gray-200 p-4 sm:p-6 min-w-0">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-3 sm:mb-4">
                     Favicon
                   </label>
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="w-16 h-16 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                  <div className="flex items-center gap-3 sm:gap-4 mb-3 sm:mb-4">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-lg border-2 border-dashed border-gray-300 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
                       {siteFormData.branding.favicon.url ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
@@ -3701,22 +3921,22 @@ export default function DashboardSettingsPage() {
                           className="max-h-full max-w-full object-contain"
                         />
                       ) : (
-                        <ImageIcon className="w-7 h-7 text-gray-300" />
+                        <ImageIcon className="w-6 h-6 sm:w-7 sm:h-7 text-gray-300" />
                       )}
                     </div>
-                    <p className="text-xs text-gray-500 font-medium break-words">
+                    <p className="text-[11px] sm:text-xs text-gray-500 font-medium break-words">
                       Recommended: square PNG/ICO, 32×32px or 64×64px.
                     </p>
                   </div>
-                  <label className="inline-flex items-center gap-2 cursor-pointer bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white font-bold py-2.5 px-5 rounded-xl transition-all duration-300 shadow-md">
+                  <label className="inline-flex items-center gap-2 cursor-pointer bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 text-white font-bold py-2 sm:py-2.5 px-4 sm:px-5 text-xs sm:text-sm rounded-xl transition-all duration-300 shadow-md">
                     {faviconUploading ? (
                       <>
-                        <Loader className="w-4 h-4 animate-spin" />
+                        <Loader className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
                         Uploading...
                       </>
                     ) : (
                       <>
-                        <Upload className="w-4 h-4" />
+                        <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         Upload Favicon
                       </>
                     )}
@@ -3739,31 +3959,31 @@ export default function DashboardSettingsPage() {
 
           {/* Home Slider Tab - Admin Only (Staged / Save-on-click) */}
           {activeTab === "home-slider" && role === "admin" && (
-            <div className="p-6 sm:p-10 min-w-0">
-              <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+            <div className="p-4 sm:p-10 min-w-0">
+              <div className="mb-5 sm:mb-8 flex flex-wrap items-start justify-between gap-3 sm:gap-4">
                 <div className="min-w-0">
-                  <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+                  <h2 className="text-xl sm:text-3xl font-bold text-gray-800 break-words">
                     Home Page Slider
                   </h2>
-                  <p className="text-gray-600 mt-2">
+                  <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
                     Stage new images, remove or reorder them, then click{" "}
                     <span className="font-semibold text-teal-700">
                       Save Slides
                     </span>{" "}
                     to apply changes to the live site.
                   </p>
-                  <p className="text-sm text-gray-400 font-medium">
+                  <p className="text-xs sm:text-sm text-gray-400 font-medium">
                     (Tip: Use images around 465 × 644px for the best fit.)
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   {slidesDirty && (
-                    <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
+                    <span className="text-xs sm:text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg whitespace-nowrap">
                       Unsaved changes
                     </span>
                   )}
-                  <label className="inline-flex items-center gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2.5 px-5 rounded-xl transition-all duration-300 shadow-md whitespace-nowrap">
-                    <Upload className="w-4 h-4" />
+                  <label className="inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2 sm:py-2.5 px-3.5 sm:px-5 text-xs sm:text-sm rounded-xl transition-all duration-300 shadow-md whitespace-nowrap">
+                    <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                     Add Slides
                     <input
                       type="file"
@@ -3782,16 +4002,16 @@ export default function DashboardSettingsPage() {
                     type="button"
                     onClick={handleSaveSlides}
                     disabled={!slidesDirty || savingSlides}
-                    className="inline-flex items-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 px-6 rounded-xl transition-all duration-300 shadow-md disabled:cursor-not-allowed whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2 sm:py-2.5 px-4 sm:px-6 text-xs sm:text-sm rounded-xl transition-all duration-300 shadow-md disabled:cursor-not-allowed whitespace-nowrap"
                   >
                     {savingSlides ? (
                       <>
-                        <Loader className="w-4 h-4 animate-spin" />
+                        <Loader className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
                         Saving...
                       </>
                     ) : (
                       <>
-                        <CheckCircle className="w-4 h-4" />
+                        <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         Save Slides
                       </>
                     )}
@@ -3800,9 +4020,9 @@ export default function DashboardSettingsPage() {
               </div>
 
               {draftSlides.length === 0 ? (
-                <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-12 text-center">
-                  <Images className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                  <p className="text-gray-600 font-medium">
+                <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-8 sm:p-12 text-center">
+                  <Images className="w-10 h-10 sm:w-12 sm:h-12 text-gray-300 mx-auto mb-2 sm:mb-3" />
+                  <p className="text-sm sm:text-base text-gray-600 font-medium">
                     No custom slides yet. Click{" "}
                     <span className="font-semibold">Add Slides</span> to upload
                     images, then click{" "}
@@ -3810,16 +4030,16 @@ export default function DashboardSettingsPage() {
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="space-y-3 sm:space-y-4">
                   {draftSlides.map((slide, index) => (
                     <div
                       key={slide.publicId || index}
-                      className="flex items-center gap-4 rounded-xl border-2 border-gray-200 p-4 min-w-0"
+                      className="flex items-center gap-2.5 sm:gap-4 rounded-xl border-2 border-gray-200 p-2.5 sm:p-4 min-w-0"
                     >
-                      <span className="flex-shrink-0 w-8 h-8 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center">
+                      <span className="flex-shrink-0 w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-teal-100 text-teal-700 text-xs sm:text-base font-bold flex items-center justify-center">
                         {index + 1}
                       </span>
-                      <div className="w-24 sm:w-40 h-16 sm:h-24 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                      <div className="w-16 h-12 sm:w-40 sm:h-24 rounded-lg border border-gray-200 bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={slide.url}
@@ -3828,20 +4048,20 @@ export default function DashboardSettingsPage() {
                         />
                       </div>
                       {slide.isNew && (
-                        <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded flex-shrink-0">
+                        <span className="text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-100 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded flex-shrink-0">
                           NEW
                         </span>
                       )}
                       <div className="flex-1 min-w-0" />
-                      <div className="flex items-center gap-2 flex-shrink-0">
+                      <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
                         <button
                           type="button"
                           onClick={() => handleMoveSlide(index, -1)}
                           disabled={savingSlides || index === 0}
-                          className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:text-teal-600 hover:border-teal-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-600 hover:text-teal-600 hover:border-teal-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                           aria-label="Move up"
                         >
-                          <ArrowUp className="w-4 h-4" />
+                          <ArrowUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>
                         <button
                           type="button"
@@ -3849,19 +4069,19 @@ export default function DashboardSettingsPage() {
                           disabled={
                             savingSlides || index === draftSlides.length - 1
                           }
-                          className="p-2 rounded-lg border border-gray-200 text-gray-600 hover:text-teal-600 hover:border-teal-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          className="p-1.5 sm:p-2 rounded-lg border border-gray-200 text-gray-600 hover:text-teal-600 hover:border-teal-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                           aria-label="Move down"
                         >
-                          <ArrowDown className="w-4 h-4" />
+                          <ArrowDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteSlide(slide.publicId)}
                           disabled={savingSlides}
-                          className="p-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                          className="p-1.5 sm:p-2 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 hover:border-rose-300 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                           aria-label="Delete slide"
                         >
-                          <Trash2 className="w-4 h-4" />
+                          <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </button>
                       </div>
                     </div>
@@ -3873,21 +4093,21 @@ export default function DashboardSettingsPage() {
 
           {/* Website Contact Tab - Admin Only */}
           {activeTab === "site-settings" && role === "admin" && (
-            <div className="p-6 sm:p-10 min-w-0">
-              <div className="mb-8">
-                <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+            <div className="p-4 sm:p-10 min-w-0">
+              <div className="mb-5 sm:mb-8">
+                <h2 className="text-xl sm:text-3xl font-bold text-gray-800 break-words">
                   Website Contact Settings
                 </h2>
-                <p className="text-gray-600 mt-2">
+                <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
                   Control the WhatsApp details shown in the footer and the
                   floating contact button.
                 </p>
               </div>
 
-              <form onSubmit={handleSubmitSiteSettings} className="space-y-7">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-                  <div className="space-y-3">
-                    <label className="block text-sm font-bold text-gray-800">
+              <form onSubmit={handleSubmitSiteSettings} className="space-y-5 sm:space-y-7">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
+                  <div className="space-y-2 sm:space-y-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800">
                       Footer WhatsApp Display
                     </label>
                     <input
@@ -3895,13 +4115,13 @@ export default function DashboardSettingsPage() {
                       name="footerWhatsAppDisplay"
                       value={siteFormData.contact.footerWhatsAppDisplay}
                       onChange={handleSiteContactChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="+1 808-301-5788"
                     />
                   </div>
 
-                  <div className="space-y-3">
-                    <label className="block text-sm font-bold text-gray-800">
+                  <div className="space-y-2 sm:space-y-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800">
                       Footer WhatsApp Number
                     </label>
                     <input
@@ -3909,15 +4129,15 @@ export default function DashboardSettingsPage() {
                       name="footerWhatsAppNumber"
                       value={siteFormData.contact.footerWhatsAppNumber}
                       onChange={handleSiteContactChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="18083015788"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-                  <div className="space-y-3">
-                    <label className="block text-sm font-bold text-gray-800">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-7">
+                  <div className="space-y-2 sm:space-y-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800">
                       Floating WhatsApp Display
                     </label>
                     <input
@@ -3925,13 +4145,13 @@ export default function DashboardSettingsPage() {
                       name="floatingWhatsAppDisplay"
                       value={siteFormData.contact.floatingWhatsAppDisplay}
                       onChange={handleSiteContactChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="+1 (808) 301-5788"
                     />
                   </div>
 
-                  <div className="space-y-3">
-                    <label className="block text-sm font-bold text-gray-800">
+                  <div className="space-y-2 sm:space-y-3">
+                    <label className="block text-xs sm:text-sm font-bold text-gray-800">
                       Floating WhatsApp Number
                     </label>
                     <input
@@ -3939,21 +4159,21 @@ export default function DashboardSettingsPage() {
                       name="floatingWhatsAppNumber"
                       value={siteFormData.contact.floatingWhatsAppNumber}
                       onChange={handleSiteContactChange}
-                      className="w-full px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-gray-800 font-medium placeholder-gray-400"
+                      className="w-full px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-200 transition-all duration-300 bg-white hover:border-teal-300 text-sm sm:text-base text-gray-800 font-medium placeholder-gray-400"
                       placeholder="18083015788"
                     />
                   </div>
                 </div>
 
-                <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-5 rounded-xl border-2 border-blue-200">
-                  <p className="text-sm font-bold text-blue-900 mb-2">
+                <div className="bg-gradient-to-r from-blue-50 to-cyan-50 p-4 sm:p-5 rounded-xl border-2 border-blue-200">
+                  <p className="text-xs sm:text-sm font-bold text-blue-900 mb-1.5 sm:mb-2">
                     Preview
                   </p>
-                  <p className="text-sm text-blue-800 font-medium break-words">
+                  <p className="text-xs sm:text-sm text-blue-800 font-medium break-words">
                     Footer:{" "}
                     {siteFormData.contact.footerWhatsAppDisplay || "Not set"}
                   </p>
-                  <p className="text-sm text-blue-800 font-medium break-words">
+                  <p className="text-xs sm:text-sm text-blue-800 font-medium break-words">
                     Floating:{" "}
                     {siteFormData.contact.floatingWhatsAppDisplay || "Not set"}
                   </p>
@@ -3962,11 +4182,11 @@ export default function DashboardSettingsPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-6 rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
+                  className="w-full bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 sm:py-3.5 px-4 sm:px-6 text-sm sm:text-base rounded-xl transition-all duration-300 flex items-center justify-center gap-2 mt-6 sm:mt-10 shadow-lg hover:shadow-xl transform hover:scale-105"
                 >
                   {loading ? (
                     <>
-                      <Loader className="w-5 h-5 animate-spin" />
+                      <Loader className="w-4 h-4 sm:w-5 sm:h-5 animate-spin" />
                       Saving...
                     </>
                   ) : (
@@ -3979,12 +4199,12 @@ export default function DashboardSettingsPage() {
 
           {/* Offer Banner Tab - Admin Only */}
           {activeTab === "offer-banner" && role === "admin" && (
-            <div className="p-6 sm:p-10 min-w-0">
-              <div className="mb-8">
-                <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 break-words">
+            <div className="p-4 sm:p-10 min-w-0">
+              <div className="mb-5 sm:mb-8">
+                <h2 className="text-xl sm:text-3xl font-bold text-gray-800 break-words">
                   Offer Banner
                 </h2>
-                <p className="text-gray-600 mt-2">
+                <p className="text-sm sm:text-base text-gray-600 mt-1.5 sm:mt-2">
                   Manage banner slides (each with its own display time and
                   countdown) and the global master switches.
                 </p>
@@ -3993,9 +4213,9 @@ export default function DashboardSettingsPage() {
               {/* Master toggles */}
               <form
                 onSubmit={handleSaveOfferBannerSettings}
-                className="space-y-6"
+                className="space-y-4 sm:space-y-6"
               >
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-7">
                   <label className="flex items-center gap-3 cursor-pointer">
                     <input
                       type="checkbox"
@@ -4007,9 +4227,9 @@ export default function DashboardSettingsPage() {
                           enabled: e.target.checked,
                         }));
                       }}
-                      className="w-5 h-5 accent-teal-600"
+                      className="w-4 h-4 sm:w-5 sm:h-5 accent-teal-600"
                     />
-                    <span className="text-sm font-bold text-gray-800">
+                    <span className="text-xs sm:text-sm font-bold text-gray-800">
                       Show banner on site
                     </span>
                   </label>
@@ -4025,16 +4245,16 @@ export default function DashboardSettingsPage() {
                           countdownEnabled: e.target.checked,
                         }));
                       }}
-                      className="w-5 h-5 accent-teal-600"
+                      className="w-4 h-4 sm:w-5 sm:h-5 accent-teal-600"
                     />
-                    <span className="text-sm font-bold text-gray-800">
+                    <span className="text-xs sm:text-sm font-bold text-gray-800">
                       Show countdown timer
                     </span>
                   </label>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-gray-800 mb-3">
+                  <label className="block text-xs sm:text-sm font-bold text-gray-800 mb-2 sm:mb-3">
                     Countdown Target Date (global fallback)
                   </label>
                   <input
@@ -4047,23 +4267,23 @@ export default function DashboardSettingsPage() {
                         countdownTargetDate: e.target.value,
                       }));
                     }}
-                    className="w-full md:w-72 px-5 py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500"
+                    className="w-full md:w-72 px-3.5 sm:px-5 py-2.5 sm:py-3.5 border-2 border-gray-300 rounded-xl focus:outline-none focus:border-teal-500 text-sm sm:text-base"
                   />
-                  <p className="text-xs text-gray-500 mt-2 font-medium">
+                  <p className="text-[11px] sm:text-xs text-gray-500 mt-1.5 sm:mt-2 font-medium">
                     Used when a slide has no per-slide countdown date.
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-3">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                   {offerBannerDirty && (
-                    <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
+                    <span className="text-xs sm:text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg whitespace-nowrap">
                       Unsaved changes
                     </span>
                   )}
                   <button
                     type="submit"
                     disabled={savingOfferBanner}
-                    className="bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-3.5 px-8 rounded-xl shadow-lg whitespace-nowrap"
+                    className="bg-gradient-to-r from-teal-600 to-cyan-600 hover:from-teal-700 hover:to-cyan-700 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 sm:py-3.5 px-5 sm:px-8 text-xs sm:text-base rounded-xl shadow-lg whitespace-nowrap"
                   >
                     {savingOfferBanner ? "Saving..." : "Save Banner Settings"}
                   </button>
@@ -4071,19 +4291,19 @@ export default function DashboardSettingsPage() {
               </form>
 
               {/* Slides manager */}
-              <div className="mt-12">
-                <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
-                  <h3 className="text-xl font-bold text-gray-800">
+              <div className="mt-8 sm:mt-12">
+                <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mb-4 sm:mb-5">
+                  <h3 className="text-base sm:text-xl font-bold text-gray-800">
                     Banner Slides
                   </h3>
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                     {offerSlidesDirty && (
-                      <span className="text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
+                      <span className="text-xs sm:text-sm font-semibold text-amber-600 bg-amber-50 border border-amber-200 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg whitespace-nowrap">
                         Unsaved changes
                       </span>
                     )}
-                    <label className="inline-flex items-center gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2.5 px-5 rounded-xl shadow-md whitespace-nowrap">
-                      <Upload className="w-4 h-4" /> Add Slides
+                    <label className="inline-flex items-center gap-1.5 sm:gap-2 cursor-pointer bg-white border-2 border-teal-600 text-teal-700 hover:bg-teal-50 font-bold py-2 sm:py-2.5 px-3.5 sm:px-5 text-xs sm:text-sm rounded-xl shadow-md whitespace-nowrap">
+                      <Upload className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> Add Slides
                       <input
                         type="file"
                         accept="image/*"
@@ -4101,15 +4321,17 @@ export default function DashboardSettingsPage() {
                       type="button"
                       onClick={handleSaveOfferSlides}
                       disabled={!offerSlidesDirty || savingOfferSlides}
-                      className="inline-flex items-center gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2.5 px-6 rounded-xl shadow-md disabled:cursor-not-allowed whitespace-nowrap"
+                      className="inline-flex items-center gap-1.5 sm:gap-2 bg-gradient-to-r from-teal-600 to-cyan-600 disabled:from-gray-400 disabled:to-gray-400 text-white font-bold py-2 sm:py-2.5 px-4 sm:px-6 text-xs sm:text-sm rounded-xl shadow-md disabled:cursor-not-allowed whitespace-nowrap"
                     >
                       {savingOfferSlides ? (
                         <>
-                          <Loader className="w-4 h-4 animate-spin" /> Saving...
+                          <Loader className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-spin" />
+                          Saving...
                         </>
                       ) : (
                         <>
-                          <CheckCircle className="w-4 h-4" /> Save Slides
+                          <CheckCircle className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                          Save Slides
                         </>
                       )}
                     </button>
@@ -4117,20 +4339,20 @@ export default function DashboardSettingsPage() {
                 </div>
 
                 {draftOfferSlides.length === 0 ? (
-                  <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-10 text-center text-gray-600">
+                  <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-6 sm:p-10 text-center text-xs sm:text-base text-gray-600">
                     No offer slides yet. Add some, then click Save Slides.
                   </div>
                 ) : (
-                  <div className="space-y-4">
+                  <div className="space-y-3 sm:space-y-4">
                     {draftOfferSlides.map((slide, index) => (
                       <div
                         key={slide.publicId || index}
-                        className="flex flex-wrap md:flex-nowrap items-center gap-4 rounded-xl border-2 border-gray-200 p-4 min-w-0"
+                        className="flex flex-wrap md:flex-nowrap items-center gap-2.5 sm:gap-4 rounded-xl border-2 border-gray-200 p-2.5 sm:p-4 min-w-0"
                       >
-                        <span className="w-8 h-8 rounded-full bg-teal-100 text-teal-700 font-bold flex items-center justify-center flex-shrink-0">
+                        <span className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-teal-100 text-teal-700 text-xs sm:text-base font-bold flex items-center justify-center flex-shrink-0">
                           {index + 1}
                         </span>
-                        <div className="w-24 sm:w-40 h-16 sm:h-24 rounded-lg border bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
+                        <div className="w-16 h-12 sm:w-40 sm:h-24 rounded-lg border bg-gray-50 flex items-center justify-center overflow-hidden flex-shrink-0">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={slide.url}
@@ -4139,14 +4361,14 @@ export default function DashboardSettingsPage() {
                           />
                         </div>
                         {slide.isNew && (
-                          <span className="text-xs font-bold text-amber-700 bg-amber-100 px-2 py-1 rounded flex-shrink-0">
+                          <span className="text-[10px] sm:text-xs font-bold text-amber-700 bg-amber-100 px-1.5 sm:px-2 py-0.5 sm:py-1 rounded flex-shrink-0">
                             NEW
                           </span>
                         )}
 
                         {/* Duration */}
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          <label className="text-xs font-bold text-gray-600">
+                        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                          <label className="text-[10px] sm:text-xs font-bold text-gray-600">
                             Show for
                           </label>
                           <input
@@ -4161,14 +4383,14 @@ export default function DashboardSettingsPage() {
                                 e.target.value,
                               )
                             }
-                            className="w-20 px-2 py-1.5 border-2 border-gray-300 rounded-lg text-sm"
+                            className="w-14 sm:w-20 px-1.5 sm:px-2 py-1 sm:py-1.5 border-2 border-gray-300 rounded-lg text-xs sm:text-sm"
                           />
-                          <span className="text-xs text-gray-500">sec</span>
+                          <span className="text-[10px] sm:text-xs text-gray-500">sec</span>
                         </div>
 
                         {/* Per-slide countdown */}
-                        <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
-                          <label className="flex items-center gap-1.5 cursor-pointer text-xs font-bold text-gray-600">
+                        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                          <label className="flex items-center gap-1 sm:gap-1.5 cursor-pointer text-[10px] sm:text-xs font-bold text-gray-600">
                             <input
                               type="checkbox"
                               checked={slide.countdownEnabled !== false}
@@ -4178,7 +4400,7 @@ export default function DashboardSettingsPage() {
                                   e.target.checked,
                                 )
                               }
-                              className="w-4 h-4 accent-teal-600"
+                              className="w-3.5 h-3.5 sm:w-4 sm:h-4 accent-teal-600"
                             />
                             Countdown
                           </label>
@@ -4193,20 +4415,20 @@ export default function DashboardSettingsPage() {
                               )
                             }
                             disabled={slide.countdownEnabled === false}
-                            className="px-2 py-1.5 border-2 border-gray-300 rounded-lg text-sm disabled:bg-gray-100 disabled:text-gray-400"
+                            className="px-1.5 sm:px-2 py-1 sm:py-1.5 border-2 border-gray-300 rounded-lg text-xs sm:text-sm disabled:bg-gray-100 disabled:text-gray-400"
                           />
                         </div>
 
                         <div className="flex-1 min-w-0" />
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
                           <button
                             type="button"
                             onClick={() => handleMoveOfferSlide(index, -1)}
                             disabled={savingOfferSlides || index === 0}
-                            className="p-2 border rounded-lg disabled:opacity-40"
+                            className="p-1.5 sm:p-2 border rounded-lg disabled:opacity-40"
                             aria-label="Move up"
                           >
-                            <ArrowUp className="w-4 h-4" />
+                            <ArrowUp className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                           </button>
                           <button
                             type="button"
@@ -4215,10 +4437,10 @@ export default function DashboardSettingsPage() {
                               savingOfferSlides ||
                               index === draftOfferSlides.length - 1
                             }
-                            className="p-2 border rounded-lg disabled:opacity-40"
+                            className="p-1.5 sm:p-2 border rounded-lg disabled:opacity-40"
                             aria-label="Move down"
                           >
-                            <ArrowDown className="w-4 h-4" />
+                            <ArrowDown className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                           </button>
                           <button
                             type="button"
@@ -4226,10 +4448,10 @@ export default function DashboardSettingsPage() {
                               handleDeleteOfferSlide(slide.publicId)
                             }
                             disabled={savingOfferSlides}
-                            className="p-2 border border-rose-200 text-rose-600 rounded-lg disabled:opacity-40"
+                            className="p-1.5 sm:p-2 border border-rose-200 text-rose-600 rounded-lg disabled:opacity-40"
                             aria-label="Delete slide"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                           </button>
                         </div>
                       </div>
@@ -4242,47 +4464,47 @@ export default function DashboardSettingsPage() {
         </div>
 
         {/* Account Information Card */}
-        <div className="mt-10 bg-white rounded-xl shadow-xl border border-gray-100 p-6 sm:p-10 min-w-0">
-          <h2 className="text-2xl sm:text-3xl font-bold text-gray-800 mb-8 break-words">
+        <div className="mt-6 sm:mt-10 bg-white rounded-xl shadow-xl border border-gray-100 p-4 sm:p-10 min-w-0">
+          <h2 className="text-xl sm:text-3xl font-bold text-gray-800 mb-4 sm:mb-8 break-words">
             Account Information
           </h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div className="bg-gradient-to-br from-teal-50 via-teal-100 to-cyan-50 p-8 rounded-xl border-2 border-teal-300 shadow-lg hover:shadow-xl transition-all min-w-0">
-              <p className="text-sm text-teal-700 font-bold uppercase tracking-wider mb-2">
+          <div className="grid grid-cols-2 gap-3 sm:gap-8">
+            <div className="bg-gradient-to-br from-teal-50 via-teal-100 to-cyan-50 p-3 sm:p-8 rounded-xl border-2 border-teal-300 shadow-lg hover:shadow-xl transition-all min-w-0">
+              <p className="text-[10px] sm:text-sm text-teal-700 font-bold uppercase tracking-wider mb-1 sm:mb-2">
                 Account Type
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-teal-700 capitalize break-words">
+              <p className="text-sm sm:text-3xl font-bold text-teal-700 capitalize break-words">
                 {isAdminEditingCustomer
                   ? "Customer (Admin Edit)"
                   : normalizeRole(profileView?.role) || "Customer"}
               </p>
             </div>
 
-            <div className="bg-gradient-to-br from-blue-50 via-blue-100 to-indigo-50 p-8 rounded-xl border-2 border-blue-300 shadow-lg hover:shadow-xl transition-all min-w-0">
-              <p className="text-sm text-blue-700 font-bold uppercase tracking-wider mb-2">
+            <div className="bg-gradient-to-br from-blue-50 via-blue-100 to-indigo-50 p-3 sm:p-8 rounded-xl border-2 border-blue-300 shadow-lg hover:shadow-xl transition-all min-w-0">
+              <p className="text-[10px] sm:text-sm text-blue-700 font-bold uppercase tracking-wider mb-1 sm:mb-2">
                 Sign-in Method
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-blue-700 capitalize break-words">
+              <p className="text-sm sm:text-3xl font-bold text-blue-700 capitalize break-words">
                 {profileView?.provider === "google" ? "Google" : "Email"}
               </p>
             </div>
 
-            <div className="bg-gradient-to-br from-purple-50 via-purple-100 to-pink-50 p-8 rounded-xl border-2 border-purple-300 shadow-lg hover:shadow-xl transition-all min-w-0">
-              <p className="text-sm text-purple-700 font-bold uppercase tracking-wider mb-2">
+            <div className="bg-gradient-to-br from-purple-50 via-purple-100 to-pink-50 p-3 sm:p-8 rounded-xl border-2 border-purple-300 shadow-lg hover:shadow-xl transition-all min-w-0">
+              <p className="text-[10px] sm:text-sm text-purple-700 font-bold uppercase tracking-wider mb-1 sm:mb-2">
                 Account Created
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-purple-700 break-words">
+              <p className="text-sm sm:text-3xl font-bold text-purple-700 break-words">
                 {profileView?.createdAt
                   ? new Date(profileView.createdAt).toLocaleDateString()
                   : "N/A"}
               </p>
             </div>
 
-            <div className="bg-gradient-to-br from-orange-50 via-orange-100 to-red-50 p-8 rounded-xl border-2 border-orange-300 shadow-lg hover:shadow-xl transition-all min-w-0">
-              <p className="text-sm text-orange-700 font-bold uppercase tracking-wider mb-2">
+            <div className="bg-gradient-to-br from-orange-50 via-orange-100 to-red-50 p-3 sm:p-8 rounded-xl border-2 border-orange-300 shadow-lg hover:shadow-xl transition-all min-w-0">
+              <p className="text-[10px] sm:text-sm text-orange-700 font-bold uppercase tracking-wider mb-1 sm:mb-2">
                 Last Updated
               </p>
-              <p className="text-2xl sm:text-3xl font-bold text-orange-700 break-words">
+              <p className="text-sm sm:text-3xl font-bold text-orange-700 break-words">
                 {profileView?.updatedAt
                   ? new Date(profileView.updatedAt).toLocaleDateString()
                   : "N/A"}

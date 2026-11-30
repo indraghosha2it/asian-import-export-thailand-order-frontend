@@ -4,7 +4,7 @@
 // import { auth } from "@/config/firebase";
 // import { getAuthorizedSession } from "@/lib/sessionAuth";
 
-// const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+// const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://asian-import-export-thailand-order.vercel.app";
 
 // /* ─── Auth header builder ─── */
 // const buildAuthHeaders = async () => {
@@ -112,7 +112,7 @@ import axios from "axios";
 import { auth } from "@/config/firebase";
 import { getAuthorizedSession } from "@/lib/sessionAuth";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://asian-import-export-thailand-order.vercel.app";
 
 const buildAuthHeaders = async () => {
   const firebaseToken = await auth.currentUser?.getIdToken();

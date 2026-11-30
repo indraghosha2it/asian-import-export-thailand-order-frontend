@@ -923,283 +923,344 @@ const handleSave = async () => {
           </section>
         </div>
 
-        {/* ═══════════════════════════════════════════════════════════
-            ROW 2 : Products (left)  |  Add Products (right)
-            ═══════════════════════════════════════════════════════════ */}
-        <div className="grid gap-6 lg:grid-cols-2">
-          {/* Products list */}
-          <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-           <div className="flex items-center justify-between gap-2">
-  <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-    <PackagePlus className="h-4 w-4 text-teal-600" /> Products (
-    {editableItems.length})
-  </h2>
-  <button
-    type="button"
-    onClick={addManualItem}
-    className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
-  >
-    <Plus className="h-3 w-3" /> Add manual product
-  </button>
+     
+{/* ═══════════════════════════════════════════════════════════
+    ROW 2 : Products | Add Products
+    Responsive layout for mobile, tablet and desktop
+═══════════════════════════════════════════════════════════ */}
+
+<div className="grid w-full min-w-0 grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-6">
+
+  {/* Products list */}
+  <section className="min-w-0 w-full overflow-hidden rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-4 lg:p-5">
+
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <h2 className="flex min-w-0 items-center gap-1.5 text-sm font-semibold text-slate-900 sm:text-base">
+        <PackagePlus className="h-4 w-4 shrink-0 text-teal-600" />
+        Products ({editableItems.length})
+      </h2>
+
+      <button
+        type="button"
+        onClick={addManualItem}
+        className="inline-flex shrink-0 items-center justify-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-2 text-[11px] font-semibold text-white hover:bg-indigo-700 sm:px-3 sm:text-xs"
+      >
+        <Plus className="h-3.5 w-3.5" />
+        Add manual
+      </button>
+    </div>
+
+    {editableItems.length === 0 ? (
+      <p className="mt-3 text-xs text-slate-500">
+        No products added yet. Use the search to add products.
+      </p>
+    ) : (
+      <div className="mt-3 min-w-0 space-y-2.5 sm:mt-4 sm:space-y-3">
+
+        {editableItems.map((it, idx) => {
+          const lineTotal = roundCurrency(
+            Math.max(
+              Number(it.quantity || 0) * Number(it.unitPrice || 0) -
+                Number(it.discount || 0),
+              0
+            )
+          );
+
+          const sizeOptions = getSizeOptionsFromTiers(
+            it.pricingTiers || []
+          );
+
+          const isUploading = uploadingIndex === idx;
+
+          return (
+            <div
+              key={it._tempId || `${it.productId || "item"}-${idx}`}
+              className="min-w-0 rounded-xl border border-slate-200 p-2.5 sm:rounded-2xl sm:p-3"
+            >
+
+              {/* Product image, title and delete */}
+              <div className="flex min-w-0 items-start gap-2">
+
+                <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-14 sm:w-14">
+                  {it.image ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={it.image}
+                      alt={it.title || it.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-slate-400">
+                      <ImageIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => fileInputRefs.current[idx]?.click()}
+                    className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-white transition hover:bg-slate-900/50"
+                    title="Upload image"
+                  >
+                    {isUploading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+
+                  <input
+                    ref={(el) => {
+                      if (el) fileInputRefs.current[idx] = el;
+                    }}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImageUpload(idx, f);
+                      e.target.value = "";
+                    }}
+                  />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <input
+                    value={it.title || it.name || ""}
+                    onChange={(e) =>
+                      updateItem(idx, "title", e.target.value)
+                    }
+                    placeholder="Product title"
+                    className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-xs font-semibold text-slate-900 outline-none focus:border-teal-500 sm:text-sm"
+                  />
+
+                  {!it.productId && (
+                    <p className="mt-1 text-[9px] font-medium uppercase tracking-wider text-indigo-600 sm:text-[10px]">
+                      Manual entry
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => removeItem(idx)}
+                  className="shrink-0 rounded-lg bg-rose-600 p-1.5 text-white hover:bg-rose-700 sm:p-2"
+                  title="Remove"
+                >
+                  <Trash2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                </button>
+
+              </div>
+
+              {/* Product attributes */}
+              <div className="mt-2 grid min-w-0 grid-cols-2 gap-1.5 sm:gap-2">
+
+                <input
+                  value={it.brand || ""}
+                  onChange={(e) =>
+                    updateItem(idx, "brand", e.target.value)
+                  }
+                  placeholder="Brand"
+                  className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                />
+
+                <input
+                  value={it.pattern || ""}
+                  onChange={(e) =>
+                    updateItem(idx, "pattern", e.target.value)
+                  }
+                  placeholder="Pattern"
+                  className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                />
+
+                {sizeOptions.length > 0 ? (
+                  <select
+                    value={it.size || ""}
+                    onChange={(e) =>
+                      updateItem(idx, "size", e.target.value)
+                    }
+                    className="w-full min-w-0 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                  >
+                    <option value="">Size</option>
+                    {sizeOptions.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    value={it.size || ""}
+                    onChange={(e) =>
+                      updateItem(idx, "size", e.target.value)
+                    }
+                    placeholder="Size"
+                    className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                  />
+                )}
+
+                <input
+                  value={it.ply || ""}
+                  onChange={(e) =>
+                    updateItem(idx, "ply", e.target.value)
+                  }
+                  placeholder="Ply"
+                  className="w-full min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-teal-500 sm:text-xs"
+                />
+
+              </div>
+
+              {/* Quantity, price, discount and total */}
+              <div className="mt-2 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+
+                <NumberInput
+                  label="Qty"
+                  value={it.quantity}
+                  onChange={(v) => updateItem(idx, "quantity", v)}
+                />
+
+                <NumberInput
+                  label="Unit price"
+                  value={it.unitPrice}
+                  onChange={(v) => updateItem(idx, "unitPrice", v)}
+                />
+
+                <NumberInput
+                  label="Discount"
+                  value={it.discount}
+                  onChange={(v) => updateItem(idx, "discount", v)}
+                />
+
+                <div className="min-w-0">
+                  <p className="text-[10px] font-medium text-slate-500 sm:text-xs">
+                    Line total
+                  </p>
+                  <p className="break-words text-xs font-semibold text-slate-900 sm:text-sm">
+                    {formatCurrency(lineTotal)}
+                  </p>
+                </div>
+
+              </div>
+
+              {/* Image upload */}
+              <label className="mt-2 block min-w-0">
+                <span className="mb-1 block text-[10px] font-medium text-slate-600 sm:text-xs">
+                  Item image {isUploading ? "(uploading...)" : ""}
+                </span>
+
+                <input
+                  type="file"
+                  accept="image/*"
+                  disabled={isUploading}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleImageUpload(idx, f);
+                    e.target.value = "";
+                  }}
+                  className="block w-full min-w-0 rounded-lg border border-slate-200 px-2 py-1.5 text-[10px] text-slate-900 file:mr-1.5 file:max-w-[60%] file:truncate file:rounded-md file:border-0 file:bg-slate-900 file:px-2 file:py-1 file:text-[10px] file:font-semibold file:text-white disabled:opacity-50 sm:text-xs"
+                />
+              </label>
+
+            </div>
+          );
+        })}
+
+      </div>
+    )}
+
+  </section>
+
+  {/* Add Products */}
+  <section className="min-w-0 w-full overflow-hidden rounded-xl bg-white p-3 shadow-sm ring-1 ring-slate-200 sm:rounded-2xl sm:p-4 lg:p-5">
+
+    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 sm:text-base">
+      <Search className="h-4 w-4 shrink-0 text-teal-600" />
+      Add products
+    </h2>
+
+    {/* Search input */}
+    <div className="mt-3 flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2 focus-within:border-teal-500 sm:rounded-xl sm:px-3 sm:py-2.5">
+
+      <Search className="h-3.5 w-3.5 shrink-0 text-slate-400 sm:h-4 sm:w-4" />
+
+      <input
+        value={productSearch}
+        onChange={(e) => setProductSearch(e.target.value)}
+        placeholder="Search products..."
+        className="w-full min-w-0 bg-transparent text-xs text-slate-900 outline-none sm:text-sm"
+      />
+
+      {productLoading && (
+        <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-slate-400 sm:h-4 sm:w-4" />
+      )}
+
+    </div>
+
+    {/* Product search results */}
+    {productResults.length > 0 ? (
+      <div className="mt-3 max-h-[350px] min-w-0 space-y-2 overflow-x-hidden overflow-y-auto sm:max-h-[420px]">
+
+        {productResults.map((p) => {
+          const img = getProductImage(p);
+          const price = getProductUnitPrice(p);
+
+          return (
+            <div
+              key={p.id}
+              className="flex min-w-0 items-center gap-2 rounded-lg border border-slate-200 p-2 sm:gap-3 sm:rounded-xl"
+            >
+
+              {/* Product image */}
+              <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg bg-slate-100 sm:h-12 sm:w-12">
+                {img ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={img}
+                    alt={p.name}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-slate-400">
+                    <ImageIcon className="h-4 w-4 sm:h-5 sm:w-5" />
+                  </div>
+                )}
+              </div>
+
+              {/* Product details */}
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-[11px] font-semibold leading-snug text-slate-900 sm:text-sm">
+                  {p.name}
+                </p>
+
+                <p className="mt-0.5 text-[10px] text-slate-500 sm:text-xs">
+                  {formatCurrency(price)}
+                </p>
+              </div>
+
+              {/* Add button */}
+              <button
+                type="button"
+                onClick={() => addProduct(p)}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-teal-600 px-2 py-1.5 text-[10px] font-semibold text-white hover:bg-teal-700 sm:px-3 sm:text-xs"
+              >
+                <Plus className="h-3 w-3" />
+                Add
+              </button>
+
+            </div>
+          );
+        })}
+
+      </div>
+    ) : (
+      <p className="mt-3 text-xs text-slate-500">
+        {productLoading ? "Searching products..." : "No products found."}
+      </p>
+    )}
+
+  </section>
+
 </div>
 
-            {editableItems.length === 0 ? (
-              <p className="mt-4 text-sm text-slate-500">
-                No products added yet. Use the search on the right to add some.
-              </p>
-            ) : (
-              <div className="mt-4 space-y-3">
-                {editableItems.map((it, idx) => {
-                  const lineTotal = roundCurrency(
-                    Math.max(
-                      Number(it.quantity || 0) * Number(it.unitPrice || 0) -
-                        Number(it.discount || 0),
-                      0
-                    )
-                  );
-                  const sizeOptions = getSizeOptionsFromTiers(
-                    it.pricingTiers || []
-                  );
-                  const isUploading = uploadingIndex === idx;
-                  return (
-                    <div
-                      key={it._tempId || `${it.productId || "item"}-${idx}`}
-                      className="rounded-2xl border border-slate-200 p-3"
-                    >
-                      <div className="flex gap-3">
-                        <div className="relative h-16 w-16 flex-shrink-0 overflow-hidden rounded-xl bg-slate-100">
-                          {it.image ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={it.image}
-                              alt={it.name}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="flex h-full w-full items-center justify-center text-slate-400">
-                              <ImageIcon className="h-5 w-5" />
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => fileInputRefs.current[idx]?.click()}
-                            className="absolute inset-0 flex items-center justify-center bg-slate-900/0 text-white opacity-0 transition hover:bg-slate-900/50 hover:opacity-100"
-                            title="Upload image"
-                          >
-                            {isUploading ? (
-                              <Loader2 className="h-4 w-4 animate-spin" />
-                            ) : (
-                              <Upload className="h-4 w-4" />
-                            )}
-                          </button>
-                          <input
-                            ref={(el) => {
-                              if (el) fileInputRefs.current[idx] = el;
-                            }}
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (f) handleImageUpload(idx, f);
-                              e.target.value = "";
-                            }}
-                          />
-                        </div>
-
-                        <div className="min-w-0 flex-1 space-y-2">
-                          <input
-                            value={it.title || it.name}
-                            onChange={(e) =>
-                              updateItem(idx, "title", e.target.value)
-                            }
-                            placeholder="Product title"
-                            className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-semibold text-slate-900 outline-none focus:border-teal-500"
-                          />
-
-
-                          {!it.productId ? (
-    <p className="text-[10px] font-medium uppercase tracking-wider text-indigo-600">
-      Manual entry
-    </p>
-  ) : null}
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            <input
-                              value={it.brand || ""}
-                              onChange={(e) =>
-                                updateItem(idx, "brand", e.target.value)
-                              }
-                              placeholder="Brand"
-                              className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-900 outline-none focus:border-teal-500"
-                            />
-                            <input
-                              value={it.pattern || ""}
-                              onChange={(e) =>
-                                updateItem(idx, "pattern", e.target.value)
-                              }
-                              placeholder="Pattern"
-                              className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-900 outline-none focus:border-teal-500"
-                            />
-                            {sizeOptions.length > 0 ? (
-                              <select
-                                value={it.size || ""}
-                                onChange={(e) =>
-                                  updateItem(idx, "size", e.target.value)
-                                }
-                                className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-900 outline-none focus:border-teal-500"
-                              >
-                                <option value="">Size</option>
-                                {sizeOptions.map((s) => (
-                                  <option key={s} value={s}>
-                                    {s}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                value={it.size || ""}
-                                onChange={(e) =>
-                                  updateItem(idx, "size", e.target.value)
-                                }
-                                placeholder="Size"
-                                className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-900 outline-none focus:border-teal-500"
-                              />
-                            )}
-                            <input
-                              value={it.ply || ""}
-                              onChange={(e) =>
-                                updateItem(idx, "ply", e.target.value)
-                              }
-                              placeholder="Ply"
-                              className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-900 outline-none focus:border-teal-500"
-                            />
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                            <NumberInput
-                              label="Qty"
-                              value={it.quantity}
-                              onChange={(v) => updateItem(idx, "quantity", v)}
-                            />
-                            <NumberInput
-                              label="Unit price"
-                              value={it.unitPrice}
-                              onChange={(v) => updateItem(idx, "unitPrice", v)}
-                            />
-                            <NumberInput
-                              label="Discount"
-                              value={it.discount}
-                              onChange={(v) => updateItem(idx, "discount", v)}
-                            />
-                            <div>
-                              <p className="text-xs font-medium text-slate-500">
-                                Line total
-                              </p>
-                              <p className="text-sm font-semibold text-slate-900">
-                                {formatCurrency(lineTotal)}
-                              </p>
-                            </div>
-                          </div>
-
-                            <label className="mt-3 block">
-    <span className="mb-1 block text-xs font-medium text-slate-600">
-      Item image {uploadingIndex === idx ? "(uploading…)" : ""}
-    </span>
-    <input
-      type="file"
-      accept="image/*"
-      disabled={uploadingIndex === idx}
-      onChange={(e) => {
-        const f = e.target.files?.[0];
-        if (f) handleImageUpload(idx, f);
-        e.target.value = "";
-      }}
-      className="w-full rounded-xl border border-slate-200 px-2 py-2 text-xs text-slate-900 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-900 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white disabled:opacity-50"
-    />
-  </label>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => removeItem(idx)}
-                          className="self-start rounded-lg bg-rose-600 p-2 text-white hover:bg-rose-700"
-                          title="Remove"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-
-          {/* Add products */}
-          <section className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-            <h2 className="flex items-center gap-2 text-base font-semibold text-slate-900">
-              <Search className="h-4 w-4 text-teal-600" /> Add products
-            </h2>
-            <div className="mt-3 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 focus-within:border-teal-500">
-              <Search className="h-4 w-4 text-slate-400" />
-              <input
-                value={productSearch}
-                onChange={(e) => setProductSearch(e.target.value)}
-                placeholder="Search products by name, SKU…"
-                className="w-full bg-transparent text-sm text-slate-900 outline-none"
-              />
-              {productLoading ? (
-                <Loader2 className="h-4 w-4 animate-spin text-slate-400" />
-              ) : null}
-            </div>
-            {productResults.length > 0 ? (
-              <div className="mt-3 max-h-[420px] space-y-2 overflow-y-auto">
-                {productResults.map((p) => {
-                  const img = getProductImage(p);
-                  const price = getProductUnitPrice(p);
-                  return (
-                    <div
-                      key={p.id}
-                      className="flex items-center gap-3 rounded-xl border border-slate-200 p-2"
-                    >
-                      <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-slate-100">
-                        {img ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={img}
-                            alt={p.name}
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-slate-400">
-                            <ImageIcon className="h-5 w-5" />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-900">
-                          {p.name}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {formatCurrency(price)}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => addProduct(p)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
-                      >
-                        <Plus className="h-3 w-3" /> Add
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="mt-3 text-xs text-slate-500">No products found.</p>
-            )}
-          </section>
-        </div>
 
         {/* ═══════════════════════════════════════════════════════════
             ROW 3 : Calculation (left)  |  Payment Details (right)

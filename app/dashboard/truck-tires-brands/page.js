@@ -4,6 +4,8 @@ import DashboardLayout from "@/components/Dashboard/DashboardLayout";
 import React, { useCallback, useEffect, useState } from "react";
 import dataService from "@/services/dataService";
 import { resolveAssetUrl } from "@/config/site";
+import { useAuth } from "@/context/AuthContext";
+import { normalizeRole } from "@/config/dashboardRoutes";
 
 /* ----------------------------- Form Component ----------------------------- */
 function BrandForm({ initial, onSaved, onCancel }) {
@@ -194,6 +196,9 @@ function BrandForm({ initial, onSaved, onCancel }) {
 
 /* -------------------------------- Main Page ------------------------------- */
 export default function TruckTiresBrandsPage() {
+  const { userProfile } = useAuth();
+  const role = normalizeRole(userProfile?.role);
+  const isAdmin = role === "admin";
   const [brands, setBrands] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -338,21 +343,25 @@ const data = await dataService.getTruckTireBrands({ all: true });      setBrands
                       Order: {brand.displayOrder ?? 0}
                     </p>
                   </div>
-                  <div className="flex gap-2 mt-3">
-                    <button
-                      onClick={() => handleEdit(brand)}
-                      className="flex-1 px-3 py-1.5 text-xs bg-teal-50 text-teal-700 rounded hover:bg-teal-100"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDelete(brand)}
-                      disabled={deletingId === brand.id}
-                      className="flex-1 px-3 py-1.5 text-xs bg-red-50 text-red-600 rounded hover:bg-red-100 disabled:opacity-50"
-                    >
-                      {deletingId === brand.id ? "Deleting…" : "Delete"}
-                    </button>
-                  </div>
+                <div className="flex gap-2 mt-3">
+  <button
+    onClick={() => handleEdit(brand)}
+    className={`px-3 py-1.5 text-xs bg-teal-50 text-teal-700 rounded hover:bg-teal-100 ${
+      isAdmin ? "flex-1" : "w-full"
+    }`}
+  >
+    Edit
+  </button>
+  {isAdmin ? (
+    <button
+      onClick={() => handleDelete(brand)}
+      disabled={deletingId === brand.id}
+      className="flex-1 px-3 py-1.5 text-xs bg-red-50 text-red-600 rounded hover:bg-red-100 disabled:opacity-50"
+    >
+      {deletingId === brand.id ? "Deleting…" : "Delete"}
+    </button>
+  ) : null}
+</div>
                 </div>
               </div>
             ))}
