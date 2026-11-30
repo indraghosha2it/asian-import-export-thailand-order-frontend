@@ -119,23 +119,56 @@ function StatusChangeModal({ order, onClose, onSaved }) {
 
   const canSubmit = Boolean(status) && !saving;
 
+  // const handleSubmit = async () => {
+  //   if (!canSubmit) return;
+  //   try {
+  //     setSaving(true);
+  //     const isoDate = changedAt ? new Date(changedAt).toISOString() : "";
+  //     await updateOrderStatus(getId(order), status, note, isoDate);
+  //     toast.success(`Status updated to ${status}`);
+  //     onSaved?.();
+  //     onClose?.();
+  //   } catch (err) {
+  //     toast.error(
+  //       err?.response?.data?.error || err.message || "Failed to update status"
+  //     );
+  //   } finally {
+  //     setSaving(false);
+  //   }
+  // };
+
   const handleSubmit = async () => {
-    if (!canSubmit) return;
-    try {
-      setSaving(true);
-      const isoDate = changedAt ? new Date(changedAt).toISOString() : "";
-      await updateOrderStatus(getId(order), status, note, isoDate);
-      toast.success(`Status updated to ${status}`);
-      onSaved?.();
-      onClose?.();
-    } catch (err) {
-      toast.error(
-        err?.response?.data?.error || err.message || "Failed to update status"
-      );
-    } finally {
-      setSaving(false);
+  if (!canSubmit) return;
+  try {
+    setSaving(true);
+    const isoDate = changedAt ? new Date(changedAt).toISOString() : "";
+
+    // ▼ changed: capture the response
+    const res = await updateOrderStatus(getId(order), status, note, isoDate);
+
+    toast.success(`Status updated to ${status}`);
+
+    // ▼ NEW: email delivery feedback
+    if (res?.emailDelivery?.sent) {
+      toast.success("Status email sent to customer & sales");
+    } else if (
+      res?.emailDelivery &&
+      !res.emailDelivery.sent &&
+      res.emailDelivery.message
+    ) {
+      toast(`Email skipped: ${res.emailDelivery.message}`, { icon: "ℹ️" });
     }
-  };
+
+    onSaved?.();
+    onClose?.();
+  } catch (err) {
+    toast.error(
+      err?.response?.data?.error || err.message || "Failed to update status"
+    );
+  } finally {
+    setSaving(false);
+  }
+};
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
@@ -1234,9 +1267,21 @@ export default function AdminOrdersPage() {
                   <span>{formatCurrency(activeOrder.total)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Paid</span>
+                  <span className="text-slate-400">Paid Amount</span>
                   <span>{formatCurrency(activeOrder.paidAmount)}</span>
                 </div>
+                  <div className="flex justify-between">
+                          <span className="text-slate-400">Balance due</span>
+                          <span className="font-semibold text-slate-900">
+                            {formatCurrency(
+                              Math.max(
+                                Number(activeOrder.total || 0) -
+                                  Number(activeOrder.paidAmount || 0),
+                                0
+                              )
+                            )}
+                          </span>
+                        </div>
                 {activeOrder.paymentNotes ? (
                   <div className="mt-2 border-t border-slate-200 pt-2">
                     <span className="text-slate-400">Payment note:</span>
@@ -1399,23 +1444,41 @@ export default function AdminOrdersPage() {
             ) : null}
 
             {/* Reference */}
-            <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-              <h3 className="text-sm font-semibold text-slate-900">Reference</h3>
-              <div className="mt-2 space-y-1 text-sm text-slate-600">
-                <p>
-                  <span className="text-slate-400">Order #:</span>{" "}
-                  {activeOrder.orderNumber}
-                </p>
-                <p>
-                  <span className="text-slate-400">Created at:</span>{" "}
-                  {formatDateTimeLabel(activeOrder.createdAt)}
-                </p>
-                <p>
-                  <span className="text-slate-400">Last update:</span>{" "}
-                  {formatDateTimeLabel(activeOrder.orderStatusUpdatedAt)}
-                </p>
-              </div>
-            </div>
+           <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
+  <h3 className="text-sm font-semibold text-slate-900">Reference</h3>
+  <div className="mt-2 space-y-1 text-sm text-slate-600">
+    <p>
+      <span className="text-slate-400">Order #:</span>{" "}
+      {activeOrder.orderNumber}
+    </p>
+    <p>
+      <span className="text-slate-400">Order Created at:</span>{" "}
+      {formatDateTimeLabel(activeOrder.createdAt)}
+    </p>
+   
+   <p>
+  <span className="text-slate-400">Status Updated by:</span>{" "}
+  {(() => {
+    const history = activeOrder.orderStatusHistory || [];
+    const lastEntry = history[history.length - 1];
+    return lastEntry?.changedByEmail || "—";
+  })()}
+</p>
+
+<p>
+  <span className="text-slate-400">Last edited by:</span>{" "}
+  {activeOrder.orderEditedByEmail ||
+    activeOrder.orderEditedByName ||
+    "—"}
+</p>
+{activeOrder.orderEditedAt ? (
+  <p>
+    <span className="text-slate-400">Last edited at:</span>{" "}
+    {formatDateTimeLabel(activeOrder.orderEditedAt)}
+  </p>
+) : null}
+  </div>
+</div>
           </aside>
         </div>
       </div>
