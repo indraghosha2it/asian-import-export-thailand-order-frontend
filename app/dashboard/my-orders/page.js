@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import DashboardLayout from "@/components/Dashboard/DashboardLayout";
 import { useAuth } from "@/context/AuthContext";
 import {
-  downloadMyOrderReceipt,
+   downloadOrderInvoicePdf,
   getMyOrders,
 } from "@/services/orderService";
 import {
@@ -147,27 +147,26 @@ export default function MyOrdersPage() {
     else setLoading(false);
   }, [user]);
 
-  /* ─── Download invoice ─── */
-  const handleDownload = async (order) => {
-    try {
-      setDownloadingId(getId(order));
-      const blob = await downloadMyOrderReceipt(getId(order));
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${order.orderNumber || "order"}-receipt.txt`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      toast.error(
-        err?.response?.data?.error || err.message || "Failed to download invoice"
-      );
-    } finally {
-      setDownloadingId("");
-    }
-  };
+ const handleDownload = async (order) => {
+  try {
+    setDownloadingId(getId(order));
+    const blob = await downloadOrderInvoicePdf(getId(order));   // ← PDF endpoint
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${order.orderNumber || "order"}-invoice.pdf`;   // ← .pdf
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    toast.error(
+      err?.response?.data?.error || err.message || "Failed to download invoice"
+    );
+  } finally {
+    setDownloadingId("");
+  }
+};
 
   const toggleExpand = (orderId) =>
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));

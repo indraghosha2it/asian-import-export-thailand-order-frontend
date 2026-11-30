@@ -10,6 +10,7 @@ import {
   getAllOrders,
   updateOrder,  
   updateOrderStatus,
+  downloadOrderInvoicePdf
 } from "@/services/orderService";
 import {
   ALL_ORDER_STATUSES,
@@ -468,50 +469,23 @@ export default function AdminOrdersPage() {
     else setLoading(false);
   }, [isStaff]);
 
-  const handleDownload = (order) => {
-    try {
-      const items = (order.items || [])
-        .map(
-          (it) =>
-            `${it.title || it.name} | Qty: ${it.quantity} | Unit: ${formatCurrency(
-              it.unitPrice
-            )} | Total: ${formatCurrency(it.lineTotal)}`
-        )
-        .join("\n");
-      const content = [
-        `ORDER: ${order.orderNumber}`,
-        `Status: ${order.orderStatus}`,
-        `Payment: ${paymentStatusLabel[order.paymentStatus] || order.paymentStatus}`,
-        `Placed: ${formatDateTimeLabel(order.createdAt)}`,
-        ``,
-        `CUSTOMER`,
-        `Name: ${order.customerSnapshot?.name || ""}`,
-        `Email: ${order.customerSnapshot?.email || ""}`,
-        `Phone: ${order.customerSnapshot?.phone || ""}`,
-        `Address: ${order.customerSnapshot?.address || ""}, ${
-          order.customerSnapshot?.city || ""
-        }, ${order.customerSnapshot?.state || ""} ${
-          order.customerSnapshot?.zipCode || ""
-        }`,
-        ``,
-        `ITEMS`,
-        items,
-        ``,
-        `TOTAL: ${formatCurrency(order.total)}`,
-      ].join("\n");
-      const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${order.orderNumber || "order"}.txt`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
-    } catch {
-      toast.error("Failed to download order");
-    }
-  };
+ const handleDownload = async (order) => {
+  try {
+    const blob = await downloadOrderInvoicePdf(getId(order));
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${order.orderNumber || "order"}-invoice.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    toast.error(
+      err?.response?.data?.error || err.message || "Failed to download PDF"
+    );
+  }
+};
 
   const handleDelete = async (order) => {
     if (!isAdmin) return;

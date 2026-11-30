@@ -226,3 +226,12 @@ export const adminCreateOrder = async (payload) => {
   );
   return data;
 };
+
+export const downloadOrderInvoicePdf = async (orderId) => {
+  const headers = await buildAuthHeaders();
+  const response = await axios.get(
+    `${API_BASE}/api/orders/${orderId}/invoice-pdf`,
+    { headers, responseType: "blob" }
+  );
+  return response.data;
+};
