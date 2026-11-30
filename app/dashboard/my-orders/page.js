@@ -119,8 +119,9 @@ export default function MyOrdersPage() {
 
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [placedDate, setPlacedDate] = useState("");   // YYYY-MM-DD
+  const [placedMonth, setPlacedMonth] = useState(""); // YYYY-MM
+  const [placedYear, setPlacedYear] = useState("");   // YYYY
 
   const [activeOrder, setActiveOrder] = useState(null);
   const [expandedOrderId, setExpandedOrderId] = useState(null);
@@ -171,29 +172,50 @@ export default function MyOrdersPage() {
   const toggleExpand = (orderId) =>
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
 
-  /* ─── Filter ─── */
-  const filteredOrders = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    const fromTime = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
-    const toTime = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
+const filteredOrders = useMemo(() => {
+  const term = searchTerm.trim().toLowerCase();
 
-    return orders.filter((o) => {
-      if (statusFilter !== "all" && o.orderStatus !== statusFilter) return false;
-      if (term) {
-        const hay = [o.orderNumber, o.customerSnapshot?.name]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(term)) return false;
-      }
-      const t = o.createdAt ? new Date(o.createdAt).getTime() : NaN;
-      if (!Number.isNaN(t)) {
-        if (fromTime !== null && t < fromTime) return false;
-        if (toTime !== null && t > toTime) return false;
-      }
-      return true;
-    });
-  }, [orders, searchTerm, statusFilter, dateFrom, dateTo]);
+  return orders.filter((o) => {
+    // Status
+    if (statusFilter !== "all" && o.orderStatus !== statusFilter) return false;
+
+    // Search
+    if (term) {
+      const hay = [o.orderNumber, o.customerSnapshot?.name]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(term)) return false;
+    }
+
+    // Date / Month / Year (AND logic)
+    if (placedDate || placedMonth || placedYear) {
+      if (!o.createdAt) return false;
+      const d = new Date(o.createdAt);
+      if (Number.isNaN(d.getTime())) return false;
+
+      const year = String(d.getFullYear());
+      const month = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+
+      const orderDateString = `${year}-${month}-${day}`;
+      const orderMonthString = `${year}-${month}`;
+
+      if (placedDate && orderDateString !== placedDate) return false;
+      if (placedMonth && orderMonthString !== placedMonth) return false;
+      if (placedYear && year !== placedYear) return false;
+    }
+
+    return true;
+  });
+}, [
+  orders,
+  searchTerm,
+  statusFilter,
+  placedDate,
+  placedMonth,
+  placedYear,
+]);
 
   const stats = useMemo(() => {
     return {
@@ -206,8 +228,9 @@ export default function MyOrdersPage() {
   const clearFilters = () => {
     setSearchTerm("");
     setStatusFilter("all");
-    setDateFrom("");
-    setDateTo("");
+    setPlacedDate("");
+  setPlacedMonth("");
+  setPlacedYear("");
   };
 
   /* ─── Auth guard ─── */
@@ -299,49 +322,104 @@ export default function MyOrdersPage() {
                 </button>
               ) : null}
             </label>
+<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+  {/* Status */}
+  <select
+    value={statusFilter}
+    onChange={(e) => setStatusFilter(e.target.value)}
+    className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
+  >
+    <option value="all">All statuses</option>
+    {ORDER_STATUSES.map((s) => (
+      <option key={s} value={s}>
+        {s}
+      </option>
+    ))}
+  </select>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
-              >
-                <option value="all">All statuses</option>
-                {ORDER_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+  {/* Date */}
+  <label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+    <span className="whitespace-nowrap text-xs font-medium text-slate-500">
+      Date
+    </span>
+    <input
+      type="date"
+      value={placedDate}
+      onChange={(e) => setPlacedDate(e.target.value)}
+      className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none"
+    />
+    {placedDate ? (
+      <button
+        type="button"
+        onClick={() => setPlacedDate("")}
+        className="shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        aria-label="Clear date"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    ) : null}
+  </label>
 
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                <span className="text-xs font-medium text-slate-500">From</span>
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full bg-transparent text-sm text-slate-900 outline-none"
-                />
-              </label>
+  {/* Month */}
+  <label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+    <span className="whitespace-nowrap text-xs font-medium text-slate-500">
+      Month
+    </span>
+    <input
+      type="month"
+      value={placedMonth}
+      onChange={(e) => setPlacedMonth(e.target.value)}
+      className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none"
+    />
+    {placedMonth ? (
+      <button
+        type="button"
+        onClick={() => setPlacedMonth("")}
+        className="shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+        aria-label="Clear month"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+    ) : null}
+  </label>
 
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                <span className="text-xs font-medium text-slate-500">To</span>
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full bg-transparent text-sm text-slate-900 outline-none"
-                />
-              </label>
+  {/* Year */}
+  <label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+    <span className="whitespace-nowrap text-xs font-medium text-slate-500">
+      Year
+    </span>
+    <select
+      value={placedYear}
+      onChange={(e) => setPlacedYear(e.target.value)}
+      className="w-full min-w-0 bg-transparent text-sm text-slate-900 outline-none"
+    >
+      <option value="">All years</option>
+      {[
+        ...new Set(
+          orders
+            .filter((o) => o.createdAt)
+            .map((o) => new Date(o.createdAt).getFullYear())
+            .filter((y) => Number.isFinite(y))
+        ),
+      ]
+        .sort((a, b) => b - a)
+        .map((y) => (
+          <option key={y} value={String(y)}>
+            {y}
+          </option>
+        ))}
+    </select>
+  </label>
 
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Clear
-              </button>
-            </div>
+  {/* Clear */}
+  <button
+    type="button"
+    onClick={clearFilters}
+    className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+  >
+    Clear
+  </button>
+</div>
           </div>
         </div>
 
@@ -406,12 +484,42 @@ export default function MyOrdersPage() {
                         {order.orderStatus}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
-                      <span>{formatDateLabel(order.createdAt)}</span>
-                      <span className="font-semibold text-slate-900">
-                        {formatCurrency(order.total)}
-                      </span>
-                    </div>
+                   <div className="grid grid-cols-2 gap-2 rounded-xl bg-slate-50 px-3 py-2 text-[11px] ring-1 ring-slate-200">
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Placed
+    </p>
+    <p className="mt-0.5 truncate text-slate-700">
+      {formatDateLabel(order.createdAt)}
+    </p>
+  </div>
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Amounts
+    </p>
+    <p className="mt-0.5 truncate font-semibold text-slate-900">
+      {formatCurrency(order.total)}
+    </p>
+    <p className="text-[10px] leading-tight text-emerald-700">
+      Paid {formatCurrency(order.paidAmount)}
+    </p>
+    <p
+      className={`text-[10px] leading-tight ${
+        Number(order.total || 0) - Number(order.paidAmount || 0) > 0
+          ? "font-semibold text-rose-700"
+          : "text-slate-500"
+      }`}
+    >
+      Due{" "}
+      {formatCurrency(
+        Math.max(
+          Number(order.total || 0) - Number(order.paidAmount || 0),
+          0
+        )
+      )}
+    </p>
+  </div>
+</div>
                     <div className="flex shrink-0 gap-2 flex-nowrap overflow-x-auto">
                       <button
                         type="button"
@@ -477,12 +585,32 @@ export default function MyOrdersPage() {
                         </p>
                       </div>
                       <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                          Total
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-slate-900">
-                          {formatCurrency(order.total)}
-                        </p>
+                      <div className="min-w-0">
+  <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
+    Amounts
+  </p>
+  <p className="mt-1 truncate text-sm font-semibold leading-tight text-slate-900">
+    {formatCurrency(order.total)}
+  </p>
+  <p className="text-[11px] leading-tight text-emerald-700">
+    Paid {formatCurrency(order.paidAmount)}
+  </p>
+  <p
+    className={`text-[11px] leading-tight ${
+      Number(order.total || 0) - Number(order.paidAmount || 0) > 0
+        ? "font-semibold text-rose-700"
+        : "text-slate-500"
+    }`}
+  >
+    Due{" "}
+    {formatCurrency(
+      Math.max(
+        Number(order.total || 0) - Number(order.paidAmount || 0),
+        0
+      )
+    )}
+  </p>
+</div>
                       </div>
                       <div>
                         <p className="text-xs uppercase tracking-[0.18em] text-slate-500">

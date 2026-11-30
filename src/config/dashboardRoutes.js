@@ -37,12 +37,12 @@ export const sidebarRoutesByRole = {
   href: "/dashboard/create-order",
 },
     
-    { icon: FileText, label: "Created Invoices", href: "/dashboard/invoices" },
-    {
-      icon: ClipboardList,
-      label: "All Inquiries",
-      href: "/dashboard/inquiries",
-    },
+    // { icon: FileText, label: "Created Invoices", href: "/dashboard/invoices" },
+    // {
+    //   icon: ClipboardList,
+    //   label: "All Inquiries",
+    //   href: "/dashboard/inquiries",
+    // },
     
     {
       icon: Shapes,
@@ -87,23 +87,24 @@ export const sidebarRoutesByRole = {
   label: "All Orders",
   href: "/dashboard/orders",
 },
-    { icon: FileText, label: "Invoice List", href: "/dashboard/invoices" },
-    {
-      icon: ClipboardList,
-      label: "All Inquiries",
-      href: "/dashboard/inquiries",
-    },
-    {
-  icon: Truck,
-  label: "Truck Tires Brand Management",
-  href: "/dashboard/truck-tires-brands",
-},
+    // { icon: FileText, label: "Invoice List", href: "/dashboard/invoices" },
+    // {
+    //   icon: ClipboardList,
+    //   label: "All Inquiries",
+    //   href: "/dashboard/inquiries",
+    // },
+  
     {
       icon: Shapes,
       label: "Category Management",
       href: "/dashboard/categories",
     },
     { icon: Package, label: "Product Management", href: "/dashboard/products" },
+      {
+  icon: Truck,
+  label: "Truck Tires Brand Management",
+  href: "/dashboard/truck-tires-brands",
+},
     {
       icon: Clock3,
       label: "Recent Purchase",
@@ -118,12 +119,12 @@ export const sidebarRoutesByRole = {
   label: "My Orders",
   href: "/dashboard/my-orders",
 },
-    {
-      icon: ClipboardList,
-      label: "My Inquiries",
-      href: "/dashboard/my-inquiries",
-    },
-    { icon: FileText, label: "My Invoices", href: "/dashboard/my-invoices" },
+    // {
+    //   icon: ClipboardList,
+    //   label: "My Inquiries",
+    //   href: "/dashboard/my-inquiries",
+    // },
+    // { icon: FileText, label: "My Invoices", href: "/dashboard/my-invoices" },
     { icon: Settings, label: "Settings", href: "/dashboard/settings" },
   ],
 };

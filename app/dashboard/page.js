@@ -6,11 +6,31 @@ import DashboardLayout from "@/components/Dashboard/DashboardLayout";
 import { useAuth } from "@/context/AuthContext";
 import { normalizeRole } from "@/config/dashboardRoutes";
 import { getAllUsers } from "@/services/userService";
-import { getAllInquiries, getAllInvoices, getMyInquiries, getMyInvoices } from "@/services/orderFlowService";
-import { ClipboardList, FileText, LayoutDashboard, Package, Users } from "lucide-react";
+import { getAllOrders, getMyOrders } from "@/services/orderService";
+import {
+  Package,
+  Users,
+  Wallet,
+  TrendingUp,
+  Clock,
+  CheckCircle2,
+  FileText,
+  X,
+} from "lucide-react";
 import toast from "react-hot-toast";
 
 const formatCurrency = (value) => `$${Number(value || 0).toFixed(2)}`;
+const formatDateLabel = (value) => {
+  if (!value) return "—";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime())
+    ? String(value)
+    : d.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+};
 
 const titleByRole = {
   admin: "Admin Dashboard",
@@ -18,49 +38,56 @@ const titleByRole = {
   customer: "Customer Dashboard",
 };
 
+/* ─── Date / Month / Year filter helper ─── */
+const inRange = (createdAt, { date, month, year }) => {
+  if (!date && !month && !year) return true;
+  if (!createdAt) return false;
+  const d = new Date(createdAt);
+  if (Number.isNaN(d.getTime())) return false;
+  const y = String(d.getFullYear());
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  if (date && `${y}-${m}-${day}` !== date) return false;
+  if (month && `${y}-${m}` !== month) return false;
+  if (year && y !== year) return false;
+  return true;
+};
+
 export default function DashboardPage() {
   const { userProfile } = useAuth();
   const role = normalizeRole(userProfile?.role);
+
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState([]);
-  const [inquiries, setInquiries] = useState([]);
-  const [invoices, setInvoices] = useState([]);
+  const [orders, setOrders] = useState([]);
+
+  /* Filter state — applies to ALL order-derived stats */
+  const [dateFilter, setDateFilter] = useState("");
+  const [monthFilter, setMonthFilter] = useState("");
+  const [yearFilter, setYearFilter] = useState("");
 
   useEffect(() => {
     const loadDashboardData = async () => {
       setLoading(true);
       try {
-        if (role === "admin") {
-          const [usersResult, inquiriesResult, invoicesResult] = await Promise.all([
-            getAllUsers({ limit: 200, role: "customer" }),
-            getAllInquiries(),
-            getAllInvoices(),
+        if (role === "admin" || role === "moderator") {
+          const [usersResult, ordersResult] = await Promise.all([
+            getAllUsers({ limit: 500 }),
+            getAllOrders({ limit: 1000 }),
           ]);
-
           setUsers(usersResult.users || []);
-          setInquiries(inquiriesResult.inquiries || []);
-          setInvoices(invoicesResult.invoices || []);
-        } else if (role === "moderator") {
-          const [inquiriesResult, invoicesResult] = await Promise.all([
-            getAllInquiries(),
-            getAllInvoices(),
-          ]);
-
-          setUsers([]);
-          setInquiries(inquiriesResult.inquiries || []);
-          setInvoices(invoicesResult.invoices || []);
+          setOrders(ordersResult.orders || []);
         } else {
-          const [myInquiriesResult, myInvoicesResult] = await Promise.all([
-            getMyInquiries(),
-            getMyInvoices(),
-          ]);
-
+          const ordersResult = await getMyOrders();
           setUsers([]);
-          setInquiries(myInquiriesResult.inquiries || []);
-          setInvoices(myInvoicesResult.invoices || []);
+          setOrders(ordersResult.orders || []);
         }
       } catch (error) {
-        toast.error(error.message || "Failed to load dashboard overview");
+        toast.error(
+          error?.response?.data?.error ||
+            error.message ||
+            "Failed to load dashboard overview"
+        );
       } finally {
         setLoading(false);
       }
@@ -69,56 +96,116 @@ export default function DashboardPage() {
     loadDashboardData();
   }, [role]);
 
-  const salesTotal = useMemo(
-    () => invoices.reduce((sum, invoice) => sum + Number(invoice.total || 0), 0),
-    [invoices]
-  );
-
-  const recentInquiries = useMemo(
-    () => [...inquiries].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5),
-    [inquiries]
-  );
-
-  const recentInvoices = useMemo(
-    () => [...invoices].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5),
-    [invoices]
-  );
-
-  const recentUsers = useMemo(
-    () => [...users].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 5),
+  /* Customer count (all-time, not order-derived) */
+  const customerCount = useMemo(
+    () => users.filter((u) => u.role === "customer").length,
     [users]
   );
 
+  /* Filtered order set */
+  const filteredOrders = useMemo(
+    () =>
+      orders.filter((o) =>
+        inRange(o.createdAt, {
+          date: dateFilter,
+          month: monthFilter,
+          year: yearFilter,
+        })
+      ),
+    [orders, dateFilter, monthFilter, yearFilter]
+  );
+
+  /* All order-derived totals respect the filter */
+  const orderTotals = useMemo(() => {
+    const totalOrders = filteredOrders.length;
+    const pending = filteredOrders.filter(
+      (o) => o.orderStatus === "Pending"
+    ).length;
+    const delivered = filteredOrders.filter(
+      (o) => o.orderStatus === "Delivered"
+    ).length;
+
+    const revenue = filteredOrders.reduce(
+      (s, o) => s + Number(o.total || 0),
+      0
+    );
+    const paid = filteredOrders.reduce(
+      (s, o) => s + Number(o.paidAmount || 0),
+      0
+    );
+    const due = filteredOrders.reduce(
+      (s, o) =>
+        s +
+        Math.max(
+          Number(o.total || 0) - Number(o.paidAmount || 0),
+          0
+        ),
+      0
+    );
+
+    return { totalOrders, pending, delivered, revenue, paid, due };
+  }, [filteredOrders]);
+
+  const recentOrders = useMemo(
+    () =>
+      [...filteredOrders]
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+        .slice(0, 5),
+    [filteredOrders]
+  );
+
+  /* ─── Stat cards ─── */
   const statCards = useMemo(() => {
     if (role === "admin") {
       return [
         {
           icon: Users,
-          label: "Customer List",
-          value: String(users.length),
+          label: "All Customers",
+          value: String(customerCount),
           color: "bg-blue-500",
           href: "/dashboard/users",
         },
         {
-          icon: ClipboardList,
-          label: "Inquiry List",
-          value: String(inquiries.length),
-          color: "bg-orange-500",
-          href: "/dashboard/inquiries",
+          icon: Package,
+          label: "Orders",
+          value: String(orderTotals.totalOrders),
+          color: "bg-indigo-500",
+          href: "/dashboard/orders",
+        },
+        {
+          icon: TrendingUp,
+          label: "Revenue",
+          value: formatCurrency(orderTotals.revenue),
+          color: "bg-emerald-500",
+          href: "/dashboard/orders",
+        },
+        {
+          icon: Clock,
+          label: "Pending",
+          value: String(orderTotals.pending),
+          color: "bg-amber-500",
+          href: "/dashboard/orders",
+        },
+        {
+          icon: CheckCircle2,
+          label: "Delivered",
+          value: String(orderTotals.delivered),
+          color: "bg-teal-500",
+          href: "/dashboard/orders",
+        },
+        {
+          icon: Wallet,
+          label: "Paid",
+          value: formatCurrency(orderTotals.paid),
+          color: "bg-cyan-500",
+          href: "/dashboard/orders",
         },
         {
           icon: FileText,
-          label: "Invoice List",
-          value: String(invoices.length),
-          color: "bg-green-500",
-          href: "/dashboard/invoices",
-        },
-        {
-          icon: LayoutDashboard,
-          label: "Sell List",
-          value: formatCurrency(salesTotal),
-          color: "bg-yellow-500",
-          href: "/dashboard/invoices",
+          label: "Due",
+          value: formatCurrency(orderTotals.due),
+          color: "bg-rose-500",
+          href: "/dashboard/orders",
         },
       ];
     }
@@ -126,64 +213,98 @@ export default function DashboardPage() {
     if (role === "moderator") {
       return [
         {
-          icon: ClipboardList,
-          label: "Inquiry List",
-          value: String(inquiries.length),
-          color: "bg-orange-500",
-          href: "/dashboard/inquiries",
-        },
-        {
-          icon: FileText,
-          label: "Invoice List",
-          value: String(invoices.length),
-          color: "bg-green-500",
-          href: "/dashboard/invoices",
-        },
-        {
-          icon: LayoutDashboard,
-          label: "Sell List",
-          value: formatCurrency(salesTotal),
-          color: "bg-yellow-500",
-          href: "/dashboard/invoices",
+          icon: Users,
+          label: "Customers",
+          value: String(customerCount),
+          color: "bg-blue-500",
+          href: "/dashboard/users",
         },
         {
           icon: Package,
-          label: "Open Inquiries",
-          value: String(inquiries.filter((item) => item.status === "in_process").length),
-          color: "bg-blue-500",
-          href: "/dashboard/inquiries",
+          label: "Orders",
+          value: String(orderTotals.totalOrders),
+          color: "bg-indigo-500",
+          href: "/dashboard/orders",
+        },
+        {
+          icon: Clock,
+          label: "Pending",
+          value: String(orderTotals.pending),
+          color: "bg-amber-500",
+          href: "/dashboard/orders",
+        },
+        {
+          icon: CheckCircle2,
+          label: "Delivered",
+          value: String(orderTotals.delivered),
+          color: "bg-teal-500",
+          href: "/dashboard/orders",
         },
       ];
     }
 
+    /* customer */
     return [
       {
-        icon: ClipboardList,
-        label: "My Inquiry List",
-        value: String(inquiries.length),
-        color: "bg-orange-500",
-        href: "/dashboard/my-inquiries",
+        icon: Package,
+        label: "My Orders",
+        value: String(orderTotals.totalOrders),
+        color: "bg-indigo-500",
+        href: "/dashboard/my-orders",
+      },
+      {
+        icon: Clock,
+        label: "Pending",
+        value: String(orderTotals.pending),
+        color: "bg-amber-500",
+        href: "/dashboard/my-orders",
+      },
+      {
+        icon: CheckCircle2,
+        label: "Delivered",
+        value: String(orderTotals.delivered),
+        color: "bg-teal-500",
+        href: "/dashboard/my-orders",
+      },
+      {
+        icon: Wallet,
+        label: "Paid",
+        value: formatCurrency(orderTotals.paid),
+        color: "bg-cyan-500",
+        href: "/dashboard/my-orders",
       },
       {
         icon: FileText,
-        label: "My Invoice List",
-        value: String(invoices.length),
-        color: "bg-green-500",
-        href: "/dashboard/my-invoices",
-      },
-      {
-        icon: Package,
-        label: "Pending Inquiries",
-        value: String(inquiries.filter((item) => item.status === "in_process").length),
-        color: "bg-blue-500",
-        href: "/dashboard/my-inquiries",
+        label: "Due",
+        value: formatCurrency(orderTotals.due),
+        color: "bg-rose-500",
+        href: "/dashboard/my-orders",
       },
     ];
-  }, [role, users.length, inquiries, invoices, salesTotal]);
+  }, [role, customerCount, orderTotals]);
+
+  /* Filter helpers */
+  const hasFilter = Boolean(dateFilter || monthFilter || yearFilter);
+  const clearFilters = () => {
+    setDateFilter("");
+    setMonthFilter("");
+    setYearFilter("");
+  };
+
+  const availableYears = useMemo(() => {
+    const set = new Set();
+    orders.forEach((o) => {
+      if (!o.createdAt) return;
+      const y = new Date(o.createdAt).getFullYear();
+      if (Number.isFinite(y)) set.add(y);
+    });
+    return [...set].sort((a, b) => b - a);
+  }, [orders]);
 
   return (
     <DashboardLayout>
       <div className="space-y-6">
+        {/* Hero */}
         <section className="overflow-hidden rounded-[2rem] bg-gradient-to-r from-teal-600 via-cyan-600 to-blue-500 p-8 shadow-2xl shadow-teal-500/20 text-white">
           <div className="grid gap-6 lg:grid-cols-[1.5fr_auto] lg:items-center">
             <div className="max-w-2xl">
@@ -194,109 +315,226 @@ export default function DashboardPage() {
                 {titleByRole[role] || "Dashboard"}
               </h1>
               <p className="mt-3 text-sm text-cyan-100/90">
-                A comprehensive view of your business activity, recent orders, and performance metrics.
+                A snapshot of orders, payments, and customers at a glance.
               </p>
             </div>
-
-           
           </div>
         </section>
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
+        {/* Date / Month / Year filter */}
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Filter by order placed date
+              </h2>
+              <p className="text-xs text-slate-500">
+                Applies to Orders, Revenue, Pending, Delivered, Paid, and Due.
+                Leave all empty to show all-time totals.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                <span className="text-xs font-medium text-slate-500">Date</span>
+                <input
+                  type="date"
+                  value={dateFilter}
+                  onChange={(e) => setDateFilter(e.target.value)}
+                  className="min-w-0 bg-transparent text-sm text-slate-900 outline-none"
+                />
+                {dateFilter ? (
+                  <button
+                    type="button"
+                    onClick={() => setDateFilter("")}
+                    className="rounded-full p-0.5 text-slate-400 hover:bg-slate-100"
+                    aria-label="Clear date"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </label>
+
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                <span className="text-xs font-medium text-slate-500">Month</span>
+                <input
+                  type="month"
+                  value={monthFilter}
+                  onChange={(e) => setMonthFilter(e.target.value)}
+                  className="min-w-0 bg-transparent text-sm text-slate-900 outline-none"
+                />
+                {monthFilter ? (
+                  <button
+                    type="button"
+                    onClick={() => setMonthFilter("")}
+                    className="rounded-full p-0.5 text-slate-400 hover:bg-slate-100"
+                    aria-label="Clear month"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : null}
+              </label>
+
+              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm">
+                <span className="text-xs font-medium text-slate-500">Year</span>
+                <select
+                  value={yearFilter}
+                  onChange={(e) => setYearFilter(e.target.value)}
+                  className="min-w-0 bg-transparent text-sm text-slate-900 outline-none"
+                >
+                  <option value="">All years</option>
+                  {availableYears.map((y) => (
+                    <option key={y} value={String(y)}>
+                      {y}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {hasFilter ? (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        {/* Stat cards */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {statCards.map((stat, index) => {
             const Icon = stat.icon;
             return (
-              <Link
-                key={index}
-                href={stat.href}
-                className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg"
-              >
-                <div className="flex items-center justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-slate-500 truncate">{stat.label}</p>
-                    <p className="mt-3 text-3xl font-semibold text-slate-900">{loading ? "..." : stat.value}</p>
-                  </div>
-                  <div className={`${stat.color} grid h-14 w-14 shrink-0 place-items-center rounded-3xl shadow-lg shadow-slate-200/30`}>
-                    <Icon className="w-6 h-6 text-white" />
-                  </div>
-                </div>
-              </Link>
+             <Link
+  key={index}
+  href={stat.href}
+  className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-lg"
+>
+  <div className="flex items-start justify-between gap-2">
+    <div className="min-w-0 flex-1">
+      <p className="text-xs font-medium text-slate-500">{stat.label}</p>
+      <p
+        className="mt-1.5 break-words text-lg font-semibold leading-tight text-slate-900"
+        title={loading ? "" : String(stat.value)}
+      >
+        {loading ? "..." : stat.value}
+      </p>
+    </div>
+    <div
+      className={`${stat.color} grid h-9 w-9 shrink-0 place-items-center rounded-xl shadow-md shadow-slate-200/30`}
+    >
+      <Icon className="h-4 w-4 text-white" />
+    </div>
+  </div>
+</Link>
             );
           })}
         </div>
 
-        <div className="grid gap-6 xl:grid-cols-2">
-          <section className="bg-white rounded-lg shadow-md p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-800">{role === "customer" ? "My Inquiry List" : "Inquiry List"}</h2>
-              <Link href={role === "customer" ? "/dashboard/my-inquiries" : "/dashboard/inquiries"} className="text-sm font-medium text-teal-700 hover:text-teal-900">
-                View all
-              </Link>
-            </div>
-            {loading ? (
-              <p className="text-gray-600">Loading...</p>
-            ) : recentInquiries.length === 0 ? (
-              <p className="text-gray-600">No inquiries yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {recentInquiries.map((inquiry) => (
-                  <div key={inquiry.id} className="rounded-lg border border-gray-200 px-4 py-3">
-                    <div className="font-semibold text-gray-900">{inquiry.inquiryNumber}</div>
-                    <div className="text-sm text-gray-600">{inquiry.customer?.name || "N/A"} • {new Date(inquiry.createdAt).toLocaleDateString()}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
+        {/* Latest orders */}
+        <section className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200 md:p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-gray-800">
+              {role === "customer" ? "My Recent Orders" : "Latest Orders"}
+            </h2>
+            <Link
+              href={
+                role === "customer"
+                  ? "/dashboard/my-orders"
+                  : "/dashboard/orders"
+              }
+              className="text-sm font-medium text-teal-700 hover:text-teal-900"
+            >
+              View all
+            </Link>
+          </div>
 
-          <section className="bg-white rounded-lg shadow-md p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-800">{role === "customer" ? "My Invoice List" : "Invoice List"}</h2>
-              <Link href={role === "customer" ? "/dashboard/my-invoices" : "/dashboard/invoices"} className="text-sm font-medium text-teal-700 hover:text-teal-900">
-                View all
-              </Link>
+          {loading ? (
+            <p className="text-gray-600">Loading...</p>
+          ) : recentOrders.length === 0 ? (
+            <p className="text-gray-600">No orders found for this filter.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead>
+                  <tr className="text-left text-[10px] uppercase tracking-wider text-slate-500">
+                    <th className="px-2 py-2">Order #</th>
+                    {role !== "customer" ? (
+                      <th className="px-2 py-2">Customer</th>
+                    ) : null}
+                    <th className="px-2 py-2">Status</th>
+                    <th className="px-2 py-2">Payment</th>
+                    <th className="px-2 py-2">Total</th>
+                    {role !== "customer" ? (
+                      <>
+                        <th className="px-2 py-2">Paid</th>
+                        <th className="px-2 py-2">Due</th>
+                      </>
+                    ) : (
+                      <th className="px-2 py-2">Placed</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {recentOrders.map((order) => {
+                    const due = Math.max(
+                      Number(order.total || 0) - Number(order.paidAmount || 0),
+                      0
+                    );
+                    return (
+                      <tr
+                        key={order._id || order.id}
+                        className="hover:bg-slate-50"
+                      >
+                        <td className="whitespace-nowrap px-2 py-2 font-medium text-slate-900">
+                          {order.orderNumber}
+                        </td>
+                        {role !== "customer" ? (
+                          <td className="max-w-[180px] truncate px-2 py-2 text-slate-700">
+                            {order.customerSnapshot?.name || "—"}
+                          </td>
+                        ) : null}
+                        <td className="px-2 py-2">
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
+                            {order.orderStatus}
+                          </span>
+                        </td>
+                        <td className="px-2 py-2 text-slate-700">
+                          {order.paymentStatus || "unpaid"}
+                        </td>
+                        <td className="px-2 py-2 font-semibold text-slate-900">
+                          {formatCurrency(order.total)}
+                        </td>
+                        {role !== "customer" ? (
+                          <>
+                            <td className="px-2 py-2 text-emerald-700">
+                              {formatCurrency(order.paidAmount)}
+                            </td>
+                            <td
+                              className={`px-2 py-2 ${
+                                due > 0 ? "text-rose-700" : "text-slate-500"
+                              }`}
+                            >
+                              {formatCurrency(due)}
+                            </td>
+                          </>
+                        ) : (
+                          <td className="px-2 py-2 text-slate-600">
+                            {formatDateLabel(order.createdAt)}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-            {loading ? (
-              <p className="text-gray-600">Loading...</p>
-            ) : recentInvoices.length === 0 ? (
-              <p className="text-gray-600">No invoices yet.</p>
-            ) : (
-              <div className="space-y-3">
-                {recentInvoices.map((invoice) => (
-                  <div key={invoice.id} className="rounded-lg border border-gray-200 px-4 py-3">
-                    <div className="font-semibold text-gray-900">{invoice.invoiceNumber}</div>
-                    <div className="text-sm text-gray-600">{formatCurrency(invoice.total)} • {new Date(invoice.createdAt || invoice.issuedAt).toLocaleDateString()}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        </div>
-
-        {role === "admin" ? (
-          <section className="bg-white rounded-lg shadow-md p-3 md:p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-xl font-bold text-gray-800">User List</h2>
-              <Link href="/dashboard/users" className="text-sm font-medium text-teal-700 hover:text-teal-900">
-                View all users
-              </Link>
-            </div>
-            {loading ? (
-              <p className="text-gray-600">Loading...</p>
-            ) : recentUsers.length === 0 ? (
-              <p className="text-gray-600">No users found.</p>
-            ) : (
-              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {recentUsers.map((item) => (
-                  <div key={item.id} className="rounded-lg border border-gray-200 px-4 py-3">
-                    <div className="font-semibold text-gray-900">{item.fullName || "N/A"}</div>
-                    <div className="text-sm text-gray-600">{item.email || "N/A"}</div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-        ) : null}
+          )}
+        </section>
       </div>
     </DashboardLayout>
   );

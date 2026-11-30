@@ -472,8 +472,9 @@ export default function AdminOrdersPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [placedDate, setPlacedDate] = useState(""); // YYYY-MM-DD
+  const [placedMonth, setPlacedMonth] = useState("");
+const [placedYear, setPlacedYear] = useState("");
   const [sortBy, setSortBy] = useState("newest");
 
   const [activeOrder, setActiveOrder] = useState(null); // view modal
@@ -549,59 +550,159 @@ export default function AdminOrdersPage() {
     setExpandedOrderId((prev) => (prev === orderId ? null : orderId));
   };
 
-  const filteredOrders = useMemo(() => {
-    const term = searchTerm.trim().toLowerCase();
-    const fromTime = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
-    const toTime = dateTo
-      ? new Date(`${dateTo}T23:59:59.999`).getTime()
-      : null;
+//  const filteredOrders = useMemo(() => {
+//   const term = searchTerm.trim().toLowerCase();
 
-    const list = orders.filter((order) => {
-      if (orderStatusFilter !== "all" && order.orderStatus !== orderStatusFilter)
+//   // Single "placed on" day — filters by order.createdAt
+//   const dayStart = placedDate
+//     ? new Date(`${placedDate}T00:00:00`).getTime()
+//     : null;
+//   const dayEnd = placedDate
+//     ? new Date(`${placedDate}T23:59:59.999`).getTime()
+//     : null;
+
+//   const list = orders.filter((order) => {
+//     if (orderStatusFilter !== "all" && order.orderStatus !== orderStatusFilter)
+//       return false;
+//     if (
+//       paymentStatusFilter !== "all" &&
+//       order.paymentStatus !== paymentStatusFilter
+//     )
+//       return false;
+
+//     if (term) {
+//       const hay = [
+//         order.orderNumber,
+//         order.customerSnapshot?.name,
+//         order.customerSnapshot?.email,
+//         order.customerSnapshot?.phone,
+//         order.customerSnapshot?.companyName,
+//       ]
+//         .filter(Boolean)
+//         .join(" ")
+//         .toLowerCase();
+//       if (!hay.includes(term)) return false;
+//     }
+
+//     // Placed-date filter
+//     const t = order.createdAt ? new Date(order.createdAt).getTime() : NaN;
+//     if (!Number.isNaN(t) && dayStart !== null && dayEnd !== null) {
+//       if (t < dayStart || t > dayEnd) return false;
+//     }
+
+//     return true;
+//   });
+
+//   return [...list].sort((a, b) => {
+//     if (sortBy === "oldest") return new Date(a.createdAt) - new Date(b.createdAt);
+//     if (sortBy === "total-high") return Number(b.total || 0) - Number(a.total || 0);
+//     if (sortBy === "total-low") return Number(a.total || 0) - Number(b.total || 0);
+//     return new Date(b.createdAt) - new Date(a.createdAt);
+//   });
+// }, [
+//   orders,
+//   searchTerm,
+//   orderStatusFilter,
+//   paymentStatusFilter,
+//   placedDate,
+//   sortBy,
+// ]);
+
+const filteredOrders = useMemo(() => {
+  const term = searchTerm.trim().toLowerCase();
+
+  const list = orders.filter((order) => {
+    // Order status filter
+    if (
+      orderStatusFilter !== "all" &&
+      order.orderStatus !== orderStatusFilter
+    ) {
+      return false;
+    }
+
+    // Payment status filter
+    if (
+      paymentStatusFilter !== "all" &&
+      order.paymentStatus !== paymentStatusFilter
+    ) {
+      return false;
+    }
+
+    // Search filter
+    if (term) {
+      const hay = [
+        order.orderNumber,
+        order.customerSnapshot?.name,
+        order.customerSnapshot?.email,
+        order.customerSnapshot?.phone,
+        order.customerSnapshot?.companyName,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      if (!hay.includes(term)) return false;
+    }
+
+    // Placed date / month / year filter
+    if (placedDate || placedMonth || placedYear) {
+      if (!order.createdAt) return false;
+
+      const orderDate = new Date(order.createdAt);
+
+      if (Number.isNaN(orderDate.getTime())) return false;
+
+      const year = String(orderDate.getFullYear());
+      const month = String(orderDate.getMonth() + 1).padStart(2, "0");
+      const day = String(orderDate.getDate()).padStart(2, "0");
+
+      const orderDateString = `${year}-${month}-${day}`;
+      const orderMonthString = `${year}-${month}`;
+
+      // Exact date
+      if (placedDate && orderDateString !== placedDate) {
         return false;
-      if (
-        paymentStatusFilter !== "all" &&
-        order.paymentStatus !== paymentStatusFilter
-      )
+      }
+
+      // Month
+      if (placedMonth && orderMonthString !== placedMonth) {
         return false;
-      if (term) {
-        const hay = [
-          order.orderNumber,
-          order.customerSnapshot?.name,
-          order.customerSnapshot?.email,
-          order.customerSnapshot?.phone,
-          order.customerSnapshot?.companyName,
-        ]
-          .filter(Boolean)
-          .join(" ")
-          .toLowerCase();
-        if (!hay.includes(term)) return false;
       }
-      const raw = order.createdAt;
-      const t = raw ? new Date(raw).getTime() : NaN;
-      if (!Number.isNaN(t)) {
-        if (fromTime !== null && t < fromTime) return false;
-        if (toTime !== null && t > toTime) return false;
+
+      // Year
+      if (placedYear && year !== placedYear) {
+        return false;
       }
-      return true;
-    });
+    }
 
-    return [...list].sort((a, b) => {
-      if (sortBy === "oldest") return new Date(a.createdAt) - new Date(b.createdAt);
-      if (sortBy === "total-high") return Number(b.total || 0) - Number(a.total || 0);
-      if (sortBy === "total-low") return Number(a.total || 0) - Number(b.total || 0);
-      return new Date(b.createdAt) - new Date(a.createdAt);
-    });
-  }, [
-    orders,
-    searchTerm,
-    orderStatusFilter,
-    paymentStatusFilter,
-    dateFrom,
-    dateTo,
-    sortBy,
-  ]);
+    return true;
+  });
 
+  return [...list].sort((a, b) => {
+    if (sortBy === "oldest") {
+      return new Date(a.createdAt) - new Date(b.createdAt);
+    }
+
+    if (sortBy === "total-high") {
+      return Number(b.total || 0) - Number(a.total || 0);
+    }
+
+    if (sortBy === "total-low") {
+      return Number(a.total || 0) - Number(b.total || 0);
+    }
+
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+}, [
+  orders,
+  searchTerm,
+  orderStatusFilter,
+  paymentStatusFilter,
+  placedDate,
+  placedMonth,
+  placedYear,
+  sortBy,
+]);
   const totals = useMemo(() => {
     const count = filteredOrders.length;
     const revenue = filteredOrders.reduce((s, o) => s + Number(o.total || 0), 0);
@@ -609,14 +710,25 @@ export default function AdminOrdersPage() {
     return { count, revenue, unpaid };
   }, [filteredOrders]);
 
-  const clearFilters = () => {
-    setSearchTerm("");
-    setOrderStatusFilter("all");
-    setPaymentStatusFilter("all");
-    setDateFrom("");
-    setDateTo("");
-    setSortBy("newest");
-  };
+// const clearFilters = () => {
+//   setSearchTerm("");
+//   setOrderStatusFilter("all");
+//   setPaymentStatusFilter("all");
+//   setPlacedDate("");
+//   setSortBy("newest");
+// };
+
+const clearFilters = () => {
+  setSearchTerm("");
+  setOrderStatusFilter("all");
+  setPaymentStatusFilter("all");
+
+  setPlacedDate("");
+  setPlacedMonth("");
+  setPlacedYear("");
+
+  setSortBy("newest");
+};
 
   if (!isStaff) {
     return (
@@ -680,15 +792,7 @@ export default function AdminOrdersPage() {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => loadOrders(true)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-            >
-              <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-              Refresh
-            </button>
+          
           </div>
 
           <div className="mt-4 space-y-3">
@@ -712,71 +816,132 @@ export default function AdminOrdersPage() {
               ) : null}
             </label>
 
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-              <select
-                value={orderStatusFilter}
-                onChange={(e) => setOrderStatusFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
-              >
-                <option value="all">All order statuses</option>
-                {ALL_ORDER_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+<div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    {/* Order Status Filter */}
+  <select
+    value={orderStatusFilter}
+    onChange={(e) => setOrderStatusFilter(e.target.value)}
+    className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
+  >
+    <option value="all">All order statuses</option>
+    {ALL_ORDER_STATUSES.map((s) => (
+      <option key={s} value={s}>
+        {s}
+      </option>
+    ))}
+  </select>
 
-              <select
-                value={paymentStatusFilter}
-                onChange={(e) => setPaymentStatusFilter(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
-              >
-                <option value="all">All payment statuses</option>
-                {PAYMENT_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {paymentStatusLabel[s]}
-                  </option>
-                ))}
-              </select>
+  {/* Payment Status Filter */}
+  <select
+    value={paymentStatusFilter}
+    onChange={(e) => setPaymentStatusFilter(e.target.value)}
+    className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
+  >
+    <option value="all">All payment statuses</option>
+    {PAYMENT_STATUSES.map((s) => (
+      <option key={s} value={s}>
+        {paymentStatusLabel[s]}
+      </option>
+    ))}
+  </select>
 
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
-              >
-                <option value="newest">Sort: Newest</option>
-                <option value="oldest">Sort: Oldest</option>
-                <option value="total-high">Sort: Total (high → low)</option>
-                <option value="total-low">Sort: Total (low → high)</option>
-              </select>
+  {/* Sort Filter */}
+  <select
+    value={sortBy}
+    onChange={(e) => setSortBy(e.target.value)}
+    className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-teal-500"
+  >
+    <option value="newest">Sort: Newest</option>
+    <option value="oldest">Sort: Oldest</option>
+    <option value="total-high">Sort: Total (high → low)</option>
+    <option value="total-low">Sort: Total (low → high)</option>
+  </select>
+{/* Placed Date Filter */}
+<label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+  <span className="whitespace-nowrap text-xs font-medium text-slate-500">
+    Date
+  </span>
 
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                <span className="text-xs font-medium text-slate-500">From</span>
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                  className="w-full bg-transparent text-sm text-slate-900 outline-none"
-                />
-              </label>
-              <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-                <span className="text-xs font-medium text-slate-500">To</span>
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                  className="w-full bg-transparent text-sm text-slate-900 outline-none"
-                />
-              </label>
+  <input
+    type="date"
+    value={placedDate}
+    onChange={(e) => setPlacedDate(e.target.value)}
+    className="min-w-0 w-full bg-transparent text-sm text-slate-900 outline-none"
+  />
 
-              <button
-                type="button"
-                onClick={clearFilters}
-                className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
-                Clear
-              </button>
-            </div>
+  {placedDate && (
+    <button
+      type="button"
+      onClick={() => setPlacedDate("")}
+      className="rounded-full p-1 text-slate-400 hover:bg-slate-100"
+    >
+      <X className="h-3.5 w-3.5" />
+    </button>
+  )}
+</label>
+
+{/* Placed Month Filter */}
+<label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+  <span className="whitespace-nowrap text-xs font-medium text-slate-500">
+    Month
+  </span>
+
+  <input
+    type="month"
+    value={placedMonth}
+    onChange={(e) => setPlacedMonth(e.target.value)}
+    className="min-w-0 w-full bg-transparent text-sm text-slate-900 outline-none"
+  />
+
+  {placedMonth && (
+    <button
+      type="button"
+      onClick={() => setPlacedMonth("")}
+      className="rounded-full p-1 text-slate-400 hover:bg-slate-100"
+    >
+      <X className="h-3.5 w-3.5" />
+    </button>
+  )}
+</label>
+
+{/* Placed Year Filter */}
+<label className="flex min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+  <span className="whitespace-nowrap text-xs font-medium text-slate-500">
+    Year
+  </span>
+
+  <select
+    value={placedYear}
+    onChange={(e) => setPlacedYear(e.target.value)}
+    className="min-w-0 w-full bg-transparent text-sm text-slate-900 outline-none"
+  >
+    <option value="">All years</option>
+
+    {[...new Set(
+      orders
+        .filter((order) => order.createdAt)
+        .map((order) => new Date(order.createdAt).getFullYear())
+        .filter((year) => Number.isFinite(year))
+    )]
+      .sort((a, b) => b - a)
+      .map((year) => (
+        <option key={year} value={String(year)}>
+          {year}
+        </option>
+      ))}
+  </select>
+</label>
+
+  {/* Clear Filters - Reduced Width */}
+  <button
+    type="button"
+    onClick={clearFilters}
+    className="w-fit justify-self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+  >
+    Clear
+  </button>
+</div>
+
           </div>
         </div>
 
@@ -810,81 +975,142 @@ export default function AdminOrdersPage() {
                   className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-slate-200"
                 >
                   {/* Mobile */}
-                  <div className="space-y-4 p-5 lg:hidden">
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="truncate text-sm font-semibold text-slate-900">
-                        {order.orderNumber}
-                      </p>
-                      <span
-                        className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${orderStatusClass}`}
-                      >
-                        {order.orderStatus}
-                      </span>
-                    </div>
-                    <div>
-                      <p className="truncate text-sm font-normal text-slate-700">
-                        {order.customerSnapshot?.name || "N/A"}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        {order.customerSnapshot?.email || ""}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 gap-2 flex-nowrap overflow-x-auto">
-                      <button
-                        type="button"
-                        onClick={() => setActiveOrder(order)}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-teal-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-teal-700 sm:px-4"
-                      >
-                        <Eye className="h-4 w-4" />
-                        <span className="hidden sm:inline">View</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStatusModalOrder(order)}
-                        disabled={!canChangeStatus}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 sm:px-4"
-                      >
-                        <ArrowRightLeft className="h-4 w-4" />
-                        <span className="hidden sm:inline">Status</span>
-                      </button>
-                        <button
+               <div className="space-y-4 p-5 lg:hidden">
+  {/* Order # + Status */}
+  <div className="flex items-center justify-between gap-2">
+    <p className="min-w-0 truncate text-sm font-semibold text-slate-900">
+      {order.orderNumber}
+    </p>
+    <span
+      className={`shrink-0 inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ${orderStatusClass}`}
+    >
+      {order.orderStatus}
+    </span>
+  </div>
+
+  {/* Customer */}
+  <div className="min-w-0">
+    <p className="truncate text-sm font-normal text-slate-700">
+      {order.customerSnapshot?.name || "N/A"}
+    </p>
+    <p className="truncate text-xs text-slate-500">
+      {order.customerSnapshot?.email || ""}
+    </p>
+  </div>
+
+  {/* Placed / Total / Paid / Due — 2×2 grid on tiny phones, 4 across at sm+ */}
+  <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 px-3 py-2 text-[11px] ring-1 ring-slate-200 sm:grid-cols-4">
+    <div className="min-w-0">
+      <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+        Placed
+      </p>
+      <p className="mt-0.5 truncate text-slate-700">
+        {formatDateLabel(order.createdAt)}
+      </p>
+    </div>
+    <div className="min-w-0">
+      <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+        Total
+      </p>
+      <p className="mt-0.5 truncate font-semibold text-slate-900">
+        {formatCurrency(order.total)}
+      </p>
+    </div>
+    <div className="min-w-0">
+      <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+        Paid
+      </p>
+      <p className="mt-0.5 truncate font-medium text-emerald-700">
+        {formatCurrency(order.paidAmount)}
+      </p>
+    </div>
+    <div className="min-w-0">
+      <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+        Due
+      </p>
+      <p
+        className={`mt-0.5 truncate font-semibold ${
+          Number(order.total || 0) - Number(order.paidAmount || 0) > 0
+            ? "text-rose-700"
+            : "text-slate-500"
+        }`}
+      >
+        {formatCurrency(
+          Math.max(
+            Number(order.total || 0) - Number(order.paidAmount || 0),
+            0
+          )
+        )}
+      </p>
+    </div>
+  </div>
+
+  {/* Payment status pill on its own row (row 1 already has status) */}
+  <button
     type="button"
     onClick={() => setPaymentModalOrder(order)}
-    className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-3 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 sm:px-4"
+    title="Change payment status"
+    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold hover:ring-2 hover:ring-teal-300 ${payStatusClass}`}
   >
-    <Wallet className="h-4 w-4" />
-    <span className="hidden sm:inline">Payment</span>
+    <Wallet className="h-3 w-3 opacity-70" />
+    <span>{paymentStatusLabel[order.paymentStatus] || order.paymentStatus}</span>
   </button>
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(order)}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-3 py-2.5 text-sm font-medium text-white hover:bg-amber-600 sm:px-4"
-                      >
-                        <Pencil className="h-4 w-4" />
-                        <span className="hidden sm:inline">Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDownload(order)}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-slate-950 px-3 py-2.5 text-sm font-medium text-white hover:bg-slate-800 sm:px-4"
-                      >
-                        <Download className="h-4 w-4" />
-                        <span className="hidden sm:inline">Download</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => toggleOrderExpand(orderId)}
-                        className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-900 hover:bg-slate-50 sm:px-4"
-                      >
-                        <ChevronDown
-                          className={`h-4 w-4 transition ${isExpanded ? "rotate-180" : ""}`}
-                        />
-                        <span className="hidden sm:inline">
-                          {isExpanded ? "Collapse" : "Expand"}
-                        </span>
-                      </button>
-                    </div>
-                  </div>
+
+  {/* Actions — wrap on tiny phones, inline at sm+ */}
+  <div className="flex flex-wrap gap-2">
+    <button
+      type="button"
+      onClick={() => setActiveOrder(order)}
+      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-3 py-2 text-xs font-medium text-white hover:bg-teal-700 sm:flex-none sm:px-4 sm:text-sm"
+    >
+      <Eye className="h-4 w-4" />
+      <span>View</span>
+    </button>
+    <button
+      type="button"
+      onClick={() => setStatusModalOrder(order)}
+      disabled={!canChangeStatus}
+      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60 sm:flex-none sm:px-4 sm:text-sm"
+    >
+      <ArrowRightLeft className="h-4 w-4" />
+      <span>Status</span>
+    </button>
+    <button
+      type="button"
+      onClick={() => setPaymentModalOrder(order)}
+      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700 sm:flex-none sm:px-4 sm:text-sm"
+    >
+      <Wallet className="h-4 w-4" />
+      <span>Payment</span>
+    </button>
+    <button
+      type="button"
+      onClick={() => handleEdit(order)}
+      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-amber-500 px-3 py-2 text-xs font-medium text-white hover:bg-amber-600 sm:flex-none sm:px-4 sm:text-sm"
+    >
+      <Pencil className="h-4 w-4" />
+      <span>Edit</span>
+    </button>
+    <button
+      type="button"
+      onClick={() => handleDownload(order)}
+      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-950 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800 sm:flex-none sm:px-4 sm:text-sm"
+    >
+      <Download className="h-4 w-4" />
+      <span>Download</span>
+    </button>
+    <button
+      type="button"
+      onClick={() => toggleOrderExpand(orderId)}
+      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 hover:bg-slate-50 sm:flex-none sm:px-4 sm:text-sm"
+    >
+      <ChevronDown
+        className={`h-4 w-4 transition ${isExpanded ? "rotate-180" : ""}`}
+      />
+      <span>{isExpanded ? "Collapse" : "Expand"}</span>
+    </button>
+  </div>
+</div>
 
                   {/* Desktop */}
                   <div
@@ -892,118 +1118,151 @@ export default function AdminOrdersPage() {
                       isExpanded ? "block" : "hidden"
                     } border-t border-slate-200 bg-slate-50 p-5 lg:block`}
                   >
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.1fr_1fr_1.2fr_0.7fr_0.9fr_0.9fr_0.8fr_auto] lg:items-center">
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                          Order #
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-slate-900 break-all">
-                          {order.orderNumber}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                          Customer
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-slate-900">
-                          {order.customerSnapshot?.name || "N/A"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                          Email
-                        </p>
-                        <p className="mt-1 text-sm text-slate-700 break-all">
-                          {order.customerSnapshot?.email || "Not provided"}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                          Total
-                        </p>
-                        <p className="mt-1 text-sm font-semibold text-slate-900">
-                          {formatCurrency(order.total)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                          Placed
-                        </p>
-                        <p className="mt-1 text-sm text-slate-700">
-                          {formatDateLabel(order.createdAt)}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-                          Order status
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setStatusModalOrder(order)}
-                          disabled={!canChangeStatus}
-                          title={
-                            canChangeStatus
-                              ? "Change status"
-                              : "No further transitions allowed"
-                          }
-                          className={`mt-1 inline-flex w-full items-center justify-between gap-1 rounded-lg px-2 py-1.5 text-xs font-semibold ${orderStatusClass} disabled:cursor-not-allowed disabled:opacity-70`}
-                        >
-                          <span>{order.orderStatus}</span>
-                          <ArrowRightLeft className="h-3.5 w-3.5 opacity-80" />
-                        </button>
-                      </div>
-                     <div>
-  <p className="text-xs uppercase tracking-[0.18em] text-slate-500">
-    Payment
-  </p>
-  <button
-    type="button"
-    onClick={() => setPaymentModalOrder(order)}
-    title="Change payment status"
-    className={`mt-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold hover:ring-2 hover:ring-teal-300 ${payStatusClass}`}
-  >
-    <span>{paymentStatusLabel[order.paymentStatus] || order.paymentStatus}</span>
-    <Wallet className="h-3 w-3 opacity-70" />
-  </button>
+                  <div className="grid gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2 text-[11px] sm:grid-cols-2 lg:grid-cols-[0.9fr_0.9fr_1.2fr_0.8fr_0.65fr_0.7fr_0.7fr_auto] lg:items-center">
+  {/* Order # */}
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Order #
+    </p>
+    <p className="mt-0.5 truncate text-[11px] font-semibold text-slate-900">
+      {order.orderNumber}
+    </p>
+  </div>
+
+  {/* Customer */}
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Customer
+    </p>
+    <p className="mt-0.5 truncate text-[11px] font-medium text-slate-900">
+      {order.customerSnapshot?.name || "N/A"}
+    </p>
+  </div>
+
+  {/* Email */}
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Email
+    </p>
+    <p className="mt-0.5 truncate text-[11px] text-slate-700">
+      {order.customerSnapshot?.email || "—"}
+    </p>
+  </div>
+
+  {/* Total / Paid / Due (stacked) */}
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Amounts
+    </p>
+    <p className="mt-0.5 text-[11px] font-semibold leading-tight text-slate-900">
+      {formatCurrency(order.total)}
+    </p>
+    <p className="text-[9px] leading-tight text-emerald-700">
+      Paid {formatCurrency(order.paidAmount)}
+    </p>
+    <p
+      className={`text-[9px] leading-tight ${
+        Number(order.total || 0) - Number(order.paidAmount || 0) > 0
+          ? "font-semibold text-rose-700"
+          : "text-slate-500"
+      }`}
+    >
+      Due{" "}
+      {formatCurrency(
+        Math.max(
+          Number(order.total || 0) - Number(order.paidAmount || 0),
+          0
+        )
+      )}
+    </p>
+  </div>
+
+  {/* Placed */}
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Placed
+    </p>
+    <p className="mt-0.5 text-[11px] text-slate-700">
+      {formatDateLabel(order.createdAt)}
+    </p>
+  </div>
+
+  {/* Order status */}
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Status
+    </p>
+    <button
+      type="button"
+      onClick={() => setStatusModalOrder(order)}
+      disabled={!canChangeStatus}
+      title={
+        canChangeStatus ? "Change status" : "No further transitions allowed"
+      }
+      className={`mt-0.5 inline-flex w-full items-center justify-between gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${orderStatusClass} disabled:cursor-not-allowed disabled:opacity-70`}
+    >
+      <span className="truncate">{order.orderStatus}</span>
+      <ArrowRightLeft className="h-2.5 w-2.5 shrink-0 opacity-80" />
+    </button>
+  </div>
+
+  {/* Payment */}
+  <div className="min-w-0">
+    <p className="text-[9px] uppercase tracking-[0.12em] text-slate-500">
+      Payment
+    </p>
+    <button
+      type="button"
+      onClick={() => setPaymentModalOrder(order)}
+      title="Change payment status"
+      className={`mt-0.5 inline-flex w-full items-center justify-between gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold hover:ring-2 hover:ring-teal-300 ${payStatusClass}`}
+    >
+      <span className="truncate">
+        {paymentStatusLabel[order.paymentStatus] || order.paymentStatus}
+      </span>
+      <Wallet className="h-2.5 w-2.5 shrink-0 opacity-70" />
+    </button>
+  </div>
+
+  {/* Actions */}
+  <div className="flex flex-wrap justify-start gap-1 lg:justify-end">
+    <button
+      type="button"
+      onClick={() => setActiveOrder(order)}
+      className="inline-flex items-center justify-center rounded-md bg-teal-600 p-1.5 text-white hover:bg-teal-700"
+      title="View"
+    >
+      <Eye className="h-3 w-3" />
+    </button>
+    <button
+      type="button"
+      onClick={() => handleEdit(order)}
+      className="inline-flex items-center justify-center rounded-md bg-amber-500 p-1.5 text-white hover:bg-amber-600"
+      title="Edit"
+    >
+      <Pencil className="h-3 w-3" />
+    </button>
+    <button
+      type="button"
+      onClick={() => handleDownload(order)}
+      className="inline-flex items-center justify-center rounded-md bg-slate-950 p-1.5 text-white hover:bg-slate-800"
+      title="Download"
+    >
+      <Download className="h-3 w-3" />
+    </button>
+    {isAdmin ? (
+      <button
+        type="button"
+        onClick={() => handleDelete(order)}
+        disabled={deletingId === orderId}
+        className="inline-flex items-center justify-center rounded-md bg-rose-600 p-1.5 text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
+        title="Delete"
+      >
+        <Trash2 className="h-3 w-3" />
+      </button>
+    ) : null}
+  </div>
 </div>
-                      <div className="flex flex-wrap justify-start gap-2 lg:justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setActiveOrder(order)}
-                          className="inline-flex items-center justify-center rounded-lg bg-teal-600 p-2 text-white hover:bg-teal-700"
-                          title="View"
-                        >
-                          <Eye className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(order)}
-                          className="inline-flex items-center justify-center rounded-lg bg-amber-500 p-2 text-white hover:bg-amber-600"
-                          title="Edit"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownload(order)}
-                          className="inline-flex items-center justify-center rounded-lg bg-slate-950 p-2 text-white hover:bg-slate-800"
-                          title="Download"
-                        >
-                          <Download className="h-4 w-4" />
-                        </button>
-                        {isAdmin ? (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(order)}
-                            disabled={deletingId === orderId}
-                            className="inline-flex items-center justify-center rounded-lg bg-rose-600 p-2 text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-60"
-                            title="Delete"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        ) : null}
-                      </div>
-                    </div>
                   </div>
                 </article>
               );
